@@ -1,0 +1,1627 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>椒盐研究 · ETF 申赎与资金流研究面板</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%237c1d1c'/%3E%3Cstop offset='58%25' stop-color='%2321100d'/%3E%3Cstop offset='100%25' stop-color='%235b3b1f'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect x='3' y='3' width='58' height='58' rx='14' fill='url(%23g)' stroke='%2390632b' stroke-width='2.5'/%3E%3Ctext x='32' y='44' text-anchor='middle' font-family='serif' font-size='34' fill='%23f0cf85'%3E%E6%A4%92%3C/text%3E%3C/svg%3E" />
+  <script src="https://cdn.jsdelivr.net/npm/echarts@5.5.0/dist/echarts.min.js"></script>
+  <style>
+    :root {
+      --bg: #f3f5f9;
+      --card: #ffffff;
+      --border: #e5e9f0;
+      --text: #1e293b;
+      --muted: #64748b;
+      --primary: #2563eb;
+      --primary-soft: #eff6ff;
+      --up: #dc2626;
+      --down: #16a34a;
+      --inflow: #2563eb;
+      --outflow: #ea580c;
+      --teal: #0d9488;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", "Microsoft YaHei", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      font-size: 12px;
+      line-height: 1.45;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    /* 顶部导航栏 */
+    .topbar {
+      height: 44px;
+      background: #fff;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 14px;
+      flex-shrink: 0;
+      z-index: 20;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .brand-icon {
+      width: 32px; height: 32px; border-radius: 9px;
+      border: 1px solid #90632b;
+      background: linear-gradient(145deg, #7c1d1c, #21100d 58%, #5b3b1f);
+      color: #f0cf85;
+      font-family: "Songti SC", "STSong", Georgia, serif;
+      font-weight: 600; font-size: 18px; line-height: 1;
+      display: grid; place-items: center;
+      box-shadow: 0 0 14px rgba(214, 170, 88, 0.2), inset 0 0 12px rgba(0, 0, 0, 0.3);
+      flex-shrink: 0;
+    }
+    .brand-title { font-size: 14px; font-weight: 700; color: #0f172a; letter-spacing: 0.04em; }
+    .brand-sub { font-size: 10px; color: #9a7b4f; letter-spacing: 0.08em; }
+    .nav-tabs { display: flex; gap: 4px; margin-left: 18px; }
+    .nav-tab {
+      padding: 5px 12px; border-radius: 5px; cursor: pointer;
+      color: var(--muted); font-weight: 500; border: none; background: transparent;
+      font-size: 12px;
+    }
+    .nav-tab.active { background: var(--primary-soft); color: var(--primary); font-weight: 600; }
+    .topbar-right { display: flex; align-items: center; gap: 8px; }
+    .badge {
+      padding: 3px 8px; border-radius: 4px; font-size: 11px;
+      background: #fef3c7; color: #92400e; border: 1px solid #fde68a;
+    }
+    .btn {
+      padding: 5px 10px; border-radius: 5px; border: 1px solid var(--border);
+      background: #fff; color: var(--text); cursor: pointer; font-size: 12px;
+      transition: all 0.15s;
+    }
+    .btn:hover { border-color: #cbd5e1; background: #f8fafc; }
+    .btn-primary { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .btn-primary:hover { background: #1d4ed8; }
+    .btn-sm { padding: 3px 8px; font-size: 11px; }
+
+    /* 主体左右布局 */
+    .workspace {
+      flex: 1;
+      display: flex;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    /* 左侧边栏 */
+    .sidebar {
+      width: 256px;
+      background: #fff;
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      flex-shrink: 0;
+      overflow: hidden;
+    }
+    .sidebar-section {
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+    }
+    .section-title {
+      font-size: 11px; font-weight: 600; color: #475569;
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 6px;
+    }
+    .search-input {
+      width: 100%; padding: 6px 8px; border: 1px solid var(--border);
+      border-radius: 5px; font-size: 12px; outline: none;
+    }
+    .search-input:focus { border-color: var(--primary); }
+    .search-actions { display: flex; gap: 6px; margin-top: 6px; }
+    .search-actions .btn { flex: 1; }
+
+    .preset-grid { display: flex; flex-wrap: wrap; gap: 5px; }
+    .preset-chip {
+      padding: 3px 7px; border-radius: 4px; font-size: 11px;
+      background: #f1f5f9; color: #334155; border: 1px solid #e2e8f0;
+      cursor: pointer; transition: all 0.15s;
+    }
+    .preset-chip:hover { border-color: var(--primary); color: var(--primary); }
+    .preset-chip.active { background: var(--primary-soft); border-color: var(--primary); color: var(--primary); font-weight: 600; }
+
+    .selected-tags {
+      max-height: 76px; overflow-y: auto; display: flex; flex-wrap: wrap; gap: 4px;
+    }
+    .sel-tag {
+      display: inline-flex; align-items: center; gap: 3px;
+      padding: 2px 6px; border-radius: 3px; background: #eff6ff;
+      color: #1e40af; font-size: 11px; border: 1px solid #bfdbfe;
+    }
+    .sel-tag button {
+      border: none; background: none; color: #60a5fa; cursor: pointer; font-size: 12px; line-height: 1;
+    }
+    .sel-tag button:hover { color: #1d4ed8; }
+
+    /* 分类树 */
+    .tree-scroll {
+      flex: 1;
+      overflow-y: auto;
+      padding: 8px 10px 16px;
+    }
+    .cat-header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 5px 4px; font-weight: 600; color: #0f172a; cursor: pointer;
+      border-radius: 4px;
+    }
+    .cat-header:hover { background: #f8fafc; }
+    .sub-block { margin-left: 10px; }
+    .sub-header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 4px 4px; font-weight: 500; color: #334155; cursor: pointer;
+      border-radius: 4px;
+    }
+    .sub-header:hover { background: #f8fafc; }
+    .etf-list { margin-left: 14px; display: none; }
+    .etf-list.open { display: block; }
+    .etf-item {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 3px 4px; border-radius: 3px; cursor: pointer;
+    }
+    .etf-item:hover { background: #f1f5f9; }
+    .etf-left { display: flex; align-items: center; gap: 5px; min-width: 0; }
+    .etf-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 128px; color: #334155; }
+    .etf-code { font-size: 10px; color: #94a3b8; font-family: ui-monospace, monospace; }
+    .etf-aum { font-size: 10px; color: #64748b; flex-shrink: 0; }
+    .tag-nt {
+      font-size: 9px; padding: 0 3px; border-radius: 2px;
+      background: #fee2e2; color: #b91c1c; font-weight: 600;
+    }
+    .tag-sz {
+      font-size: 9px; padding: 0 3px; border-radius: 2px;
+      background: #f1f5f9; color: #94a3b8;
+    }
+    .count-pill { font-size: 10px; color: #94a3b8; }
+
+    /* 右侧主内容区 */
+    .main {
+      flex: 1;
+      overflow-y: auto;
+      padding: 10px 12px 68px;
+      min-width: 0;
+    }
+    .meta-strip {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 8px; font-size: 11px; color: var(--muted);
+    }
+    .meta-strip strong { color: var(--text); }
+    .warning-banner {
+      background: #fffbeb; border: 1px solid #fde68a; color: #92400e;
+      padding: 6px 10px; border-radius: 6px; margin-bottom: 8px; font-size: 11px;
+      display: none;
+    }
+
+    /* 7张 KPI 卡片 */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    @media (max-width: 1360px) {
+      .kpi-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    }
+    .kpi-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 9px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .kpi-title { font-size: 11px; font-weight: 600; color: #475569; }
+    .kpi-row {
+      display: flex; flex-direction: column;
+      border-top: 1px dashed #f1f5f9; padding-top: 3px;
+    }
+    .kpi-row:first-of-type { border-top: none; padding-top: 0; }
+    .kpi-label { font-size: 10px; color: #94a3b8; }
+    .kpi-val { font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; color: #0f172a; }
+    .kpi-val.sm { font-size: 12px; font-weight: 600; }
+    .c-pos { color: var(--inflow) !important; }
+    .c-neg { color: var(--outflow) !important; }
+    .c-up { color: var(--up) !important; }
+    .c-down { color: var(--down) !important; }
+
+    /* 2x4 图表网格 */
+    .chart-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    @media (max-width: 1280px) {
+      .chart-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    .chart-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 10px 10px 6px;
+      display: flex;
+      flex-direction: column;
+    }
+    .chart-head {
+      display: flex; justify-content: space-between; align-items: flex-start;
+      margin-bottom: 4px; min-height: 28px;
+    }
+    .chart-title { font-size: 12px; font-weight: 700; color: #0f172a; line-height: 1.3; }
+    .chart-sub { font-size: 10px; color: #94a3b8; margin-top: 1px; }
+    .chart-box { width: 100%; height: 220px; }
+
+    /* 净申赎独立专题板块 */
+    .flow-toolbar {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 10px 12px;
+      margin-bottom: 10px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .flow-kpi-row {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+    .flow-chart-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 12px 14px 10px;
+      margin-bottom: 12px;
+    }
+    .flow-chart-box {
+      width: 100%;
+      height: 310px;
+    }
+
+    /* 明细表卡片 */
+    .panel-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 10px 12px;
+    }
+    .panel-head {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 8px;
+    }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    th, td {
+      padding: 6px 8px; text-align: right; border-bottom: 1px solid #f1f5f9;
+      font-variant-numeric: tabular-nums;
+    }
+    th:first-child, td:first-child, th:nth-child(2), td:nth-child(2), th:nth-child(3), td:nth-child(3) {
+      text-align: left;
+    }
+    th {
+      background: #f8fafc; color: #475569; font-weight: 600; font-size: 11px;
+      cursor: pointer; user-select: none; white-space: nowrap;
+    }
+    th:hover { color: var(--primary); }
+    tr:hover td { background: #f8fafc; }
+    .code-link {
+      color: var(--primary); cursor: pointer; font-family: ui-monospace, monospace; font-weight: 600;
+    }
+    .code-link:hover { text-decoration: underline; }
+
+    /* 底部固定控制条 */
+    .bottom-bar {
+      position: fixed;
+      left: 256px; right: 0; bottom: 0;
+      height: 50px;
+      background: rgba(255, 255, 255, 0.96);
+      backdrop-filter: blur(6px);
+      border-top: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 14px;
+      gap: 10px;
+      z-index: 30;
+      overflow-x: auto;
+    }
+    .ctrl-group { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+    .ctrl-label { font-size: 11px; color: var(--muted); white-space: nowrap; }
+    .ctrl-input, .ctrl-select {
+      padding: 4px 6px; border: 1px solid var(--border); border-radius: 4px;
+      font-size: 11px; background: #fff; color: var(--text);
+    }
+    .seg-group { display: inline-flex; border: 1px solid var(--border); border-radius: 4px; overflow: hidden; }
+    .seg-btn {
+      padding: 3px 7px; border: none; background: #fff; color: #475569;
+      font-size: 11px; cursor: pointer; border-right: 1px solid var(--border);
+    }
+    .seg-btn:last-child { border-right: none; }
+    .seg-btn.active { background: var(--primary); color: #fff; font-weight: 600; }
+
+    /* 模态框 */
+    .modal-mask {
+      position: fixed; inset: 0; background: rgba(15, 23, 42, 0.45);
+      display: none; align-items: center; justify-content: center; z-index: 100;
+    }
+    .modal-mask.show { display: flex; }
+    .modal-box {
+      width: 620px; max-width: 92vw; background: #fff; border-radius: 10px;
+      padding: 18px 20px; box-shadow: 0 18px 40px rgba(15, 23, 42, 0.18);
+    }
+    .modal-title { font-size: 15px; font-weight: 700; margin-bottom: 10px; display: flex; justify-content: space-between; }
+    .modal-body { font-size: 12px; color: #334155; line-height: 1.7; }
+    .modal-body code { background: #f1f5f9; padding: 1px 4px; border-radius: 3px; font-size: 11px; }
+
+    .loading-mask {
+      position: fixed; top: 54px; right: 18px; background: #0f172a; color: #fff;
+      padding: 6px 12px; border-radius: 6px; font-size: 11px; z-index: 50; display: none;
+    }
+  </style>
+</head>
+<body>
+  <!-- 顶部导航 -->
+  <header class="topbar">
+    <div style="display:flex;align-items:center;">
+      <div class="brand">
+        <div class="brand-icon">椒</div>
+        <div>
+          <div class="brand-title">椒盐研究 · ETF 申赎看板</div>
+          <div class="brand-sub">A-SHARE ADVISOR · 份额资金流与20日动量</div>
+        </div>
+      </div>
+      <div class="nav-tabs">
+        <button class="nav-tab active" data-tab="overview">综合分析</button>
+        <button class="nav-tab" data-tab="flowSpecial">净申赎与指数联动</button>
+        <button class="nav-tab" data-tab="details">成分明细与排序</button>
+      </div>
+    </div>
+    <div class="topbar-right">
+      <span class="badge" id="syncBadge">数据加载中...</span>
+      <button class="btn btn-sm" id="btnSync" title="增量拉取最新交易日份额与净值">增量同步</button>
+      <button class="btn btn-sm" id="btnFormula">口径说明</button>
+      <button class="btn btn-sm btn-primary" id="btnTopCsv">下载 CSV</button>
+    </div>
+  </header>
+
+  <div class="loading-mask" id="loadingTip">计算引擎运行中...</div>
+
+  <div class="workspace">
+    <!-- 左侧筛选栏 -->
+    <aside class="sidebar">
+      <div class="sidebar-section">
+        <div class="section-title">
+          <span>搜索 / 批量粘贴代码</span>
+          <span style="color:#94a3b8;font-weight:400;">逗号分隔</span>
+        </div>
+        <input type="text" class="search-input" id="searchInput" placeholder="如 510300,510050 或 沪深300" />
+        <div class="search-actions">
+          <button class="btn btn-sm btn-primary" id="btnApplySearch">查询 / 定位</button>
+          <button class="btn btn-sm" id="btnResetDefault">重置国家队</button>
+        </div>
+      </div>
+
+      <div class="sidebar-section">
+        <div class="section-title"><span>快捷标的池（一键切换）</span></div>
+        <div class="preset-grid" id="presetGrid"></div>
+      </div>
+
+      <div class="sidebar-section">
+        <div class="section-title">
+          <span>已选 ETF（<span id="selCount">0</span> 只）</span>
+          <a href="javascript:void(0)" id="btnClearAll" style="color:#ef4444;text-decoration:none;font-weight:400;">清空</a>
+        </div>
+        <div class="selected-tags" id="selectedTags"></div>
+      </div>
+
+      <div class="tree-scroll" id="categoryTree"></div>
+    </aside>
+
+    <!-- 右侧主画布 -->
+    <main class="main">
+      <div class="meta-strip">
+        <div id="metaSummary">统计区间：<strong>-</strong></div>
+        <div id="metaBenchmark">基准对比：<strong>沪深300</strong> | 窗口：<strong>过去 20 日净申赎 → 未来 20 日收益</strong></div>
+      </div>
+      <div class="warning-banner" id="warningBanner"></div>
+
+      <!-- 视图 1：综合分析（7卡 + 8图 + 简要说明） -->
+      <div id="viewOverview">
+        <section class="kpi-grid" id="kpiGrid">
+          <!-- 动态填充 7 张 KPI 卡片 -->
+        </section>
+
+        <section class="chart-grid">
+          <div class="chart-card">
+            <div class="chart-head">
+              <div><div class="chart-title">累计净申赎</div><div class="chart-sub">区间累计净申赎金额（亿元）</div></div>
+            </div>
+            <div class="chart-box" id="chartCumFlow"></div>
+          </div>
+
+          <div class="chart-card">
+            <div class="chart-head">
+              <div><div class="chart-title">ETF 份额</div><div class="chart-sub">合计总份额 vs 20日均线（亿份）</div></div>
+            </div>
+            <div class="chart-box" id="chartShares"></div>
+          </div>
+
+          <div class="chart-card">
+            <div class="chart-head">
+              <div><div class="chart-title">ETF 规模</div><div class="chart-sub">实际规模 vs 剔除申赎净值模拟规模（亿元）</div></div>
+            </div>
+            <div class="chart-box" id="chartAum"></div>
+          </div>
+
+          <div class="chart-card">
+            <div class="chart-head">
+              <div><div class="chart-title">每日净申赎</div><div class="chart-sub">蓝=净流入 / 橙=净流出（亿元）</div></div>
+            </div>
+            <div class="chart-box" id="chartDailyFlow"></div>
+          </div>
+
+          <div class="chart-card">
+            <div class="chart-head">
+              <div><div class="chart-title">时间加权收益率 vs 资金加权收益率</div><div class="chart-sub">TWR（基金表现）vs MWR（投资者真实收益）</div></div>
+            </div>
+            <div class="chart-box" id="chartTwrMwr"></div>
+          </div>
+
+          <div class="chart-card">
+            <div class="chart-head">
+              <div><div class="chart-title">相对基准的超额收益</div><div class="chart-sub" id="subExcess">组合净值收益 vs 沪深300（%）</div></div>
+            </div>
+            <div class="chart-box" id="chartExcess"></div>
+          </div>
+
+          <div class="chart-card">
+            <div class="chart-head">
+              <div><div class="chart-title" id="titleRollCorr">过去20日净申赎 vs 未来20日收益滚动相关</div><div class="chart-sub">判断资金流是逆势领先还是追涨滞后</div></div>
+            </div>
+            <div class="chart-box" id="chartRollCorr"></div>
+          </div>
+
+          <div class="chart-card">
+            <div class="chart-head">
+              <div><div class="chart-title" id="titleScatter">过去20日净申赎 vs 未来20日收益散点</div><div class="chart-sub" id="subScatter">附 OLS 线性回归与相关系数 r</div></div>
+            </div>
+            <div class="chart-box" id="chartScatter"></div>
+          </div>
+        </section>
+
+        <!-- 底部附带简化成分明细预览 -->
+        <section class="panel-card">
+          <div class="panel-head">
+            <div>
+              <strong style="font-size:13px;">成分 ETF 申赎明细</strong>
+              <span style="color:#94a3b8;font-size:11px;margin-left:8px;">按区间净申赎绝对值排序 · 点击代码可单只穿透分析</span>
+            </div>
+            <span style="font-size:11px;color:#64748b;">公式：日净申赎 = (当日份额 - 前日份额) × 当日单位净值；Δ规模 = 净申赎 + 净值涨跌</span>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>代码</th>
+                  <th>简称</th>
+                  <th>分组</th>
+                  <th>最新净值</th>
+                  <th>最新份额(亿份)</th>
+                  <th>最新规模(亿元)</th>
+                  <th>最新日申赎(亿元)</th>
+                  <th>区间累计申赎(亿元)</th>
+                  <th>份额变动</th>
+                  <th>区间涨跌</th>
+                </tr>
+              </thead>
+              <tbody id="detailBodyPreview"></tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+
+      <!-- 视图 2：独立板块「净申赎与指数联动」 -->
+      <div id="viewFlowSpecial" style="display:none;">
+        <div class="flow-toolbar">
+          <div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px;">
+            <div class="ctrl-group">
+              <span class="ctrl-label">自选区间</span>
+              <input type="date" class="ctrl-input" id="spStartDate" />
+              <span style="color:#94a3b8;">~</span>
+              <input type="date" class="ctrl-input" id="spEndDate" />
+            </div>
+            <div class="seg-group" id="spRangeSeg">
+              <button class="seg-btn" data-days="30">近1月</button>
+              <button class="seg-btn" data-days="90">近3月</button>
+              <button class="seg-btn" data-days="180">近6月</button>
+              <button class="seg-btn active" data-days="365">近1年</button>
+            </div>
+            <div class="ctrl-group">
+              <span class="ctrl-label">累计申赎窗口</span>
+              <div class="seg-group" id="spFlowWinSeg">
+                <button class="seg-btn" data-val="5">5日</button>
+                <button class="seg-btn" data-val="10">10日</button>
+                <button class="seg-btn active" data-val="20">20日</button>
+                <button class="seg-btn" data-val="60">60日</button>
+              </div>
+            </div>
+            <div class="ctrl-group">
+              <span class="ctrl-label">对应指数</span>
+              <select class="ctrl-select" id="spBenchmarkSelect"></select>
+            </div>
+            <div class="ctrl-group">
+              <span class="ctrl-label">指数收益口径</span>
+              <div class="seg-group" id="spRetModeSeg">
+                <button class="seg-btn active" data-mode="cum">区间累计收益</button>
+                <button class="seg-btn" data-mode="rolling">同期N日滚动收益</button>
+              </div>
+            </div>
+          </div>
+          <button class="btn btn-sm btn-primary" id="btnSpApply">应用区间重算</button>
+        </div>
+
+        <div class="flow-kpi-row" id="spKpiRow"></div>
+
+        <div class="flow-chart-card">
+          <div class="panel-head">
+            <div>
+              <strong style="font-size:13px;">一、自选区间累计净申赎曲线（亿元）</strong>
+              <span style="color:#94a3b8;font-size:11px;margin-left:8px;">支持底部时间滑块拖拽缩放，叠加每日净申赎柱状参考</span>
+            </div>
+            <span id="spCumSub" style="font-size:11px;color:#64748b;"></span>
+          </div>
+          <div class="flow-chart-box" id="chartSpCumFlow"></div>
+        </div>
+
+        <div class="flow-chart-card">
+          <div class="panel-head">
+            <div>
+              <strong style="font-size:13px;" id="spRollingTitle">二、过去 20 日累计净申赎 vs 对应指数收益率曲线</strong>
+              <span style="color:#94a3b8;font-size:11px;margin-left:8px;">左轴：滚动累计净申赎（亿元） · 右轴：对应指数收益（%）</span>
+            </div>
+            <span id="spRollingSub" style="font-size:11px;color:#64748b;"></span>
+          </div>
+          <div class="flow-chart-box" id="chartSpRollingVsIdx"></div>
+        </div>
+      </div>
+
+      <!-- 视图 3：完整明细表 -->
+      <div id="viewDetails" style="display:none;">
+        <section class="panel-card">
+          <div class="panel-head">
+            <strong style="font-size:13px;">所选 ETF 篮子全量统计表（点击表头排序）</strong>
+            <button class="btn btn-sm btn-primary" id="btnDetailCsv">导出时间序列 CSV</button>
+          </div>
+          <div class="table-wrap">
+            <table id="fullDetailTable">
+              <thead>
+                <tr>
+                  <th data-sort="code">代码</th>
+                  <th data-sort="name">简称</th>
+                  <th data-sort="nt_group">国家队/分类</th>
+                  <th data-sort="latest_nav">最新净值</th>
+                  <th data-sort="latest_shares_yi">最新份额(亿份)</th>
+                  <th data-sort="latest_aum">最新规模(亿元)</th>
+                  <th data-sort="latest_day_flow">最新日申赎(亿元)</th>
+                  <th data-sort="cum_net_flow">区间累计申赎(亿元)</th>
+                  <th data-sort="share_chg_pct">份额变动(%)</th>
+                  <th data-sort="nav_ret_pct">区间涨跌(%)</th>
+                </tr>
+              </thead>
+              <tbody id="detailBodyFull"></tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <!-- 底部固定控制条 -->
+  <footer class="bottom-bar">
+    <div class="ctrl-group">
+      <span class="ctrl-label">快捷区间</span>
+      <div class="seg-group" id="rangeSeg">
+        <button class="seg-btn" data-days="30">近1月</button>
+        <button class="seg-btn" data-days="90">近3月</button>
+        <button class="seg-btn" data-days="180">近6月</button>
+        <button class="seg-btn active" data-days="365">近1年</button>
+      </div>
+    </div>
+
+    <div class="ctrl-group">
+      <span class="ctrl-label">起止日期</span>
+      <input type="date" class="ctrl-input" id="startDate" />
+      <span style="color:#94a3b8;">~</span>
+      <input type="date" class="ctrl-input" id="endDate" />
+    </div>
+
+    <div class="ctrl-group">
+      <span class="ctrl-label">对比基准</span>
+      <select class="ctrl-select" id="benchmarkSelect"></select>
+    </div>
+
+    <div class="ctrl-group">
+      <span class="ctrl-label">净申赎窗口 N</span>
+      <div class="seg-group" id="flowWinSeg">
+        <button class="seg-btn" data-val="5">5</button>
+        <button class="seg-btn" data-val="10">10</button>
+        <button class="seg-btn active" data-val="20">20</button>
+        <button class="seg-btn" data-val="60">60</button>
+      </div>
+    </div>
+
+    <div class="ctrl-group">
+      <span class="ctrl-label">未来收益窗口 M</span>
+      <div class="seg-group" id="fwdWinSeg">
+        <button class="seg-btn" data-val="5">5</button>
+        <button class="seg-btn" data-val="10">10</button>
+        <button class="seg-btn active" data-val="20">20</button>
+        <button class="seg-btn" data-val="60">60</button>
+      </div>
+    </div>
+
+    <div class="ctrl-group">
+      <button class="btn btn-sm btn-primary" id="btnApply">刷新计算</button>
+    </div>
+  </footer>
+
+  <!-- 口径说明弹窗 -->
+  <div class="modal-mask" id="formulaModal">
+    <div class="modal-box">
+      <div class="modal-title">
+        <span>指标计算口径与数据来源说明</span>
+        <button class="btn btn-sm" id="btnCloseModal">关闭</button>
+      </div>
+      <div class="modal-body">
+        <p><strong>1. 数据来源</strong></p>
+        <p>• <strong>沪市 ETF 每日份额</strong>：上交所官方每日 ETF 规模统计接口（<code>query.sse.com.cn</code>），官方精确日频。</p>
+        <p>• <strong>深市 ETF 份额</strong>：若在研究系统 <code>.env</code> 中配置 <code>TUSHARE_TOKEN</code>，自动补全深市历史日频；未配置时通过深交所官网每日增量累积，系统会在界面透明提示，绝不伪造历史日频。</p>
+        <p>• <strong>每日单位净值</strong>：东方财富/天天基金官方历史净值接口；<strong>基准指数</strong>：新浪财经历史日线。</p>
+        <p style="margin-top:8px;"><strong>2. 核心计算公式</strong></p>
+        <p>• <code>每日净申赎(亿元) = (当日份额 - 前日份额) × 当日单位净值</code></p>
+        <p>• <code>每日净值涨跌贡献(亿元) = 当日规模 - 前日规模 - 当日净申赎</code>（严格满足会计恒等式）</p>
+        <p>• <code>时间加权收益率 (TWR)</code>：以前日规模加权的日净值收益率连乘，衡量 ETF 自身表现。</p>
+        <p>• <code>资金加权收益率 (MWR)</code>：Modified Dietz 动态时间加权投入资本法，衡量投资者真实赚钱效应；<code>MWR - TWR &gt; 0</code> 代表资金整体低买高卖（逆势抄底），<code>&lt; 0</code> 代表追涨杀跌损耗。</p>
+        <p>• <code>滚动相关性与散点回归</code>：以过去 N 日累计净申赎为 X，未来 M 日组合累计收益为 Y；尾部不足 M 日自动截断，严格无未来函数。</p>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const state = {
+      catalog: null,
+      selectedCodes: new Set(),
+      activePreset: "nt_all_sh",
+      startDate: "",
+      endDate: "",
+      benchmark: "sh000300",
+      flowWindow: 20,
+      fwdWindow: 20,
+      spRetMode: "cum",
+      lastData: null,
+      sortKey: "cum_net_flow",
+      sortAsc: false,
+      charts: {},
+    };
+
+    const fmtNum = (v, d = 2, sign = false) => {
+      if (v === null || v === undefined || Number.isNaN(v)) return "--";
+      const s = sign && v > 0 ? "+" : "";
+      return s + Number(v).toFixed(d);
+    };
+
+    function showLoading(show, text = "计算引擎运行中...") {
+      const el = document.getElementById("loadingTip");
+      el.textContent = text;
+      el.style.display = show ? "block" : "none";
+    }
+
+    async function loadCatalog() {
+      const resp = await fetch("/api/catalog");
+      const data = await resp.json();
+      state.catalog = data;
+
+      // 同步徽章
+      const info = data.sync_info || {};
+      const badge = document.getElementById("syncBadge");
+      if (info.max_date) {
+        badge.textContent = `数据截至 ${info.max_date} (${info.synced_etf_count} 只)`;
+        state.endDate = info.max_date;
+        state.startDate = info.min_date || "";
+        document.getElementById("startDate").value = state.startDate;
+        document.getElementById("endDate").value = state.endDate;
+      } else {
+        badge.textContent = "尚未同步数据";
+      }
+
+      // 基准下拉（底部与专题板块同步）
+      const bmOptions = data.benchmarks
+        .map(b => `<option value="${b.code}">${b.name} (${b.code})</option>`)
+        .join("");
+      const bmSel = document.getElementById("benchmarkSelect");
+      const spBmSel = document.getElementById("spBenchmarkSelect");
+      bmSel.innerHTML = bmOptions;
+      spBmSel.innerHTML = bmOptions;
+      bmSel.value = state.benchmark;
+      spBmSel.value = state.benchmark;
+      document.getElementById("spStartDate").value = state.startDate;
+      document.getElementById("spEndDate").value = state.endDate;
+
+      // 快捷池
+      const pg = document.getElementById("presetGrid");
+      pg.innerHTML = data.presets
+        .map(p => `<button class="preset-chip ${p.id === state.activePreset ? 'active' : ''}" data-preset="${p.id}" title="${p.desc}">${p.label}</button>`)
+        .join("");
+      pg.querySelectorAll(".preset-chip").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const preset = data.presets.find(x => x.id === btn.dataset.preset);
+          if (!preset) return;
+          state.activePreset = preset.id;
+          state.selectedCodes = new Set(preset.codes);
+          renderPresetsActive();
+          renderSelectedTags();
+          renderTree();
+          runAnalyze();
+        });
+      });
+
+      // 默认选中“国家队核心全池”
+      const def = data.presets.find(p => p.id === "nt_all_sh") || data.presets[0];
+      if (def) {
+        state.selectedCodes = new Set(def.codes);
+      }
+
+      renderSelectedTags();
+      renderTree();
+      await runAnalyze();
+    }
+
+    function renderPresetsActive() {
+      document.querySelectorAll(".preset-chip").forEach(btn => {
+        btn.classList.toggle("active", btn.dataset.preset === state.activePreset);
+      });
+    }
+
+    function renderSelectedTags() {
+      const box = document.getElementById("selectedTags");
+      const etfMap = Object.fromEntries((state.catalog?.etfs || []).map(e => [e.code, e]));
+      document.getElementById("selCount").textContent = state.selectedCodes.size;
+      const arr = Array.from(state.selectedCodes);
+      box.innerHTML = arr.map(code => {
+        const name = etfMap[code]?.name || code;
+        return `<span class="sel-tag" title="${code} ${name}">${code} ${name.slice(0, 6)}<button data-rm="${code}">×</button></span>`;
+      }).join("");
+      box.querySelectorAll("button[data-rm]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          state.selectedCodes.delete(btn.dataset.rm);
+          state.activePreset = "";
+          renderPresetsActive();
+          renderSelectedTags();
+          renderTree();
+          if (state.selectedCodes.size > 0) runAnalyze();
+        });
+      });
+    }
+
+    function renderTree(filterText = "") {
+      const container = document.getElementById("categoryTree");
+      const tree = state.catalog?.tree || {};
+      const kw = filterText.trim().toLowerCase();
+      let html = "";
+
+      Object.entries(tree).forEach(([cat, subs]) => {
+        const allCatCodes = Object.values(subs).flat().filter(e => e.has_daily_history).map(e => e.code);
+        const catChecked = allCatCodes.length > 0 && allCatCodes.every(c => state.selectedCodes.has(c));
+        html += `<div class="cat-block">
+          <div class="cat-header">
+            <label style="display:flex;align-items:center;gap:5px;cursor:pointer;">
+              <input type="checkbox" class="chk-cat" data-cat="${cat}" ${catChecked ? "checked" : ""} />
+              <span>${cat}</span>
+            </label>
+            <span class="count-pill">${Object.values(subs).flat().length}</span>
+          </div>`;
+
+        Object.entries(subs).forEach(([sub, list]) => {
+          const filtered = kw
+            ? list.filter(e => e.code.includes(kw) || e.name.toLowerCase().includes(kw) || sub.toLowerCase().includes(kw))
+            : list;
+          if (kw && filtered.length === 0) return;
+
+          const subDailyCodes = list.filter(e => e.has_daily_history).map(e => e.code);
+          const subChecked = subDailyCodes.length > 0 && subDailyCodes.every(c => state.selectedCodes.has(c));
+          const isOpen = kw ? true : (sub.includes("沪深300") || sub.includes("上证50") || sub.includes("科创"));
+
+          html += `<div class="sub-block">
+            <div class="sub-header" data-toggle-sub>
+              <label style="display:flex;align-items:center;gap:5px;cursor:pointer;" onclick="event.stopPropagation()">
+                <input type="checkbox" class="chk-sub" data-cat="${cat}" data-sub="${sub}" ${subChecked ? "checked" : ""} />
+                <span>${sub}</span>
+              </label>
+              <span class="count-pill">${filtered.length}</span>
+            </div>
+            <div class="etf-list ${isOpen ? 'open' : ''}">`;
+
+          filtered.forEach(e => {
+            const checked = state.selectedCodes.has(e.code);
+            const ntTag = e.is_nt ? `<span class="tag-nt">国家队</span>` : "";
+            const szTag = !e.has_daily_history ? `<span class="tag-sz">仅最新</span>` : "";
+            const aumTxt = e.latest_aum ? `${e.latest_aum.toFixed(0)}亿` : "";
+            html += `<label class="etf-item" title="${e.code} ${e.name} ${e.nt_group || ''}">
+              <span class="etf-left">
+                <input type="checkbox" class="chk-etf" value="${e.code}" ${checked ? "checked" : ""} />
+                <span class="etf-name">${e.name}</span>
+                ${ntTag}${szTag}
+              </span>
+              <span class="etf-aum">${aumTxt}</span>
+            </label>`;
+          });
+          html += `</div></div>`;
+        });
+        html += `</div>`;
+      });
+
+      container.innerHTML = html;
+
+      container.querySelectorAll("[data-toggle-sub]").forEach(el => {
+        el.addEventListener("click", () => {
+          el.nextElementSibling.classList.toggle("open");
+        });
+      });
+
+      container.querySelectorAll(".chk-etf").forEach(chk => {
+        chk.addEventListener("change", () => {
+          if (chk.checked) state.selectedCodes.add(chk.value);
+          else state.selectedCodes.delete(chk.value);
+          state.activePreset = "";
+          renderPresetsActive();
+          renderSelectedTags();
+          if (state.selectedCodes.size > 0) runAnalyze();
+        });
+      });
+
+      container.querySelectorAll(".chk-sub").forEach(chk => {
+        chk.addEventListener("change", () => {
+          const list = (tree[chk.dataset.cat] || {})[chk.dataset.sub] || [];
+          list.filter(e => e.has_daily_history).forEach(e => {
+            if (chk.checked) state.selectedCodes.add(e.code);
+            else state.selectedCodes.delete(e.code);
+          });
+          state.activePreset = "";
+          renderPresetsActive();
+          renderSelectedTags();
+          renderTree(filterText);
+          if (state.selectedCodes.size > 0) runAnalyze();
+        });
+      });
+
+      container.querySelectorAll(".chk-cat").forEach(chk => {
+        chk.addEventListener("change", () => {
+          const subs = tree[chk.dataset.cat] || {};
+          Object.values(subs).flat().filter(e => e.has_daily_history).forEach(e => {
+            if (chk.checked) state.selectedCodes.add(e.code);
+            else state.selectedCodes.delete(e.code);
+          });
+          state.activePreset = "";
+          renderPresetsActive();
+          renderSelectedTags();
+          renderTree(filterText);
+          if (state.selectedCodes.size > 0) runAnalyze();
+        });
+      });
+    }
+
+    async function runAnalyze() {
+      if (state.selectedCodes.size === 0) return;
+      showLoading(true);
+      try {
+        const resp = await fetch("/api/analyze", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            codes: Array.from(state.selectedCodes),
+            start_date: state.startDate || null,
+            end_date: state.endDate || null,
+            benchmark: state.benchmark,
+            flow_window: state.flowWindow,
+            fwd_window: state.fwdWindow,
+          }),
+        });
+        const data = await resp.json();
+        if (!resp.ok) {
+          alert(data.detail || "分析失败");
+          return;
+        }
+        state.lastData = data;
+        renderAll(data);
+      } catch (err) {
+        alert("请求后端失败: " + err.message);
+      } finally {
+        showLoading(false);
+      }
+    }
+
+    function renderAll(data) {
+      const k = data.kpis;
+      const bmObj = (state.catalog?.benchmarks || []).find(b => b.code === data.params.benchmark);
+      const bmName = bmObj ? bmObj.name : data.params.benchmark;
+
+      document.getElementById("metaSummary").innerHTML =
+        `统计区间：<strong>${k.start_date} ~ ${k.end_date}</strong>（共 <strong>${k.trade_days}</strong> 个交易日，有效样本 <strong>${k.etf_count}</strong> 只 ETF）`;
+      document.getElementById("metaBenchmark").innerHTML =
+        `基准对比：<strong>${bmName}</strong> | 滚动窗口：<strong>过去 ${data.params.flow_window} 日净申赎 → 未来 ${data.params.fwd_window} 日收益</strong>`;
+
+      const warnEl = document.getElementById("warningBanner");
+      if (data.warnings && data.warnings.length > 0) {
+        warnEl.style.display = "block";
+        warnEl.innerHTML = "<strong>数据口径提示：</strong>" + data.warnings.join("；");
+      } else {
+        warnEl.style.display = "none";
+      }
+
+      // 7 张 KPI 卡片
+      const flowCls = (v) => (v > 0 ? "c-pos" : v < 0 ? "c-neg" : "");
+      const retCls = (v) => (v > 0 ? "c-up" : v < 0 ? "c-down" : "");
+      document.getElementById("kpiGrid").innerHTML = `
+        <div class="kpi-card">
+          <div class="kpi-title">ETF 规模概览</div>
+          <div class="kpi-row"><span class="kpi-label">期末总规模</span><span class="kpi-val">${fmtNum(k.end_aum)} 亿元</span></div>
+          <div class="kpi-row"><span class="kpi-label">期初总规模</span><span class="kpi-val sm">${fmtNum(k.start_aum)} 亿元</span></div>
+          <div class="kpi-row"><span class="kpi-label">区间规模变动</span><span class="kpi-val sm ${flowCls(k.aum_change)}">${fmtNum(k.aum_change, 2, true)} 亿 (${fmtNum(k.aum_change_pct, 2, true)}%)</span></div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-title">区间净申赎</div>
+          <div class="kpi-row"><span class="kpi-label">累计净申赎金额</span><span class="kpi-val ${flowCls(k.total_net_flow)}">${fmtNum(k.total_net_flow, 2, true)} 亿元</span></div>
+          <div class="kpi-row"><span class="kpi-label">占期初规模比例</span><span class="kpi-val sm ${flowCls(k.total_net_flow_pct)}">${fmtNum(k.total_net_flow_pct, 2, true)}%</span></div>
+          <div class="kpi-row"><span class="kpi-label">合计份额变动</span><span class="kpi-val sm ${flowCls(k.share_change)}">${fmtNum(k.share_change, 2, true)} 亿份</span></div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-title">规模变动拆解</div>
+          <div class="kpi-row"><span class="kpi-label">净值涨跌贡献</span><span class="kpi-val ${retCls(k.total_market_pnl)}">${fmtNum(k.total_market_pnl, 2, true)} 亿元</span></div>
+          <div class="kpi-row"><span class="kpi-label">最新单日净申赎</span><span class="kpi-val sm ${flowCls(k.latest_day_flow)}">${fmtNum(k.latest_day_flow, 2, true)} 亿元</span></div>
+          <div class="kpi-row"><span class="kpi-label">纳入有效标的</span><span class="kpi-val sm">${k.etf_count} 只</span></div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-title">净流入统计</div>
+          <div class="kpi-row"><span class="kpi-label">区间累计净流入</span><span class="kpi-val c-pos">+${fmtNum(k.cum_inflow)} 亿元</span></div>
+          <div class="kpi-row"><span class="kpi-label">最大单日净流入</span><span class="kpi-val sm c-pos">+${fmtNum(k.max_inflow)} 亿元</span></div>
+          <div class="kpi-row"><span class="kpi-label">净流入天数占比</span><span class="kpi-val sm">${fmtNum(k.inflow_day_ratio, 1)}%</span></div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-title">净流出统计</div>
+          <div class="kpi-row"><span class="kpi-label">区间累计净流出</span><span class="kpi-val c-neg">${fmtNum(k.cum_outflow)} 亿元</span></div>
+          <div class="kpi-row"><span class="kpi-label">最大单日净流出</span><span class="kpi-val sm c-neg">${fmtNum(k.max_outflow)} 亿元</span></div>
+          <div class="kpi-row"><span class="kpi-label">净流出天数占比</span><span class="kpi-val sm">${fmtNum(k.outflow_day_ratio, 1)}%</span></div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-title">投资者收益对比</div>
+          <div class="kpi-row"><span class="kpi-label">时间加权 TWR</span><span class="kpi-val ${retCls(k.twr_pct)}">${fmtNum(k.twr_pct, 2, true)}%</span></div>
+          <div class="kpi-row"><span class="kpi-label">资金加权 MWR</span><span class="kpi-val sm ${retCls(k.mwr_pct)}">${fmtNum(k.mwr_pct, 2, true)}%</span></div>
+          <div class="kpi-row"><span class="kpi-label">行为差 MWR-TWR</span><span class="kpi-val sm ${retCls(k.behavior_gap_pp)}">${fmtNum(k.behavior_gap_pp, 2, true)} pp</span></div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-title">资金流择时检验</div>
+          <div class="kpi-row"><span class="kpi-label">全区间相关系数 r</span><span class="kpi-val">${fmtNum(k.overall_corr, 3)}</span></div>
+          <div class="kpi-row"><span class="kpi-label">净申购后上涨胜率</span><span class="kpi-val sm">${k.pos_flow_win_rate !== null ? fmtNum(k.pos_flow_win_rate, 1) + '%' : '--'}</span></div>
+          <div class="kpi-row"><span class="kpi-label">净申购后均收益</span><span class="kpi-val sm ${retCls(k.pos_flow_avg_ret)}">${k.pos_flow_avg_ret !== null ? fmtNum(k.pos_flow_avg_ret, 2, true) + '%' : '--'}</span></div>
+        </div>
+      `;
+
+      renderCharts(data, bmName);
+      renderFlowSpecial(data, bmName);
+      renderDetailTables(data.details);
+    }
+
+    function renderFlowSpecial(data, bmName) {
+      const k = data.kpis;
+      const c = data.charts;
+      const p = data.params;
+      const latestRollFlow = c.rolling_n_flow[c.rolling_n_flow.length - 1];
+      const latestBmRoll = c.bm_rolling_n_ret[c.bm_rolling_n_ret.length - 1];
+      const flowCls = (v) => (v > 0 ? "c-pos" : v < 0 ? "c-neg" : "");
+      const retCls = (v) => (v > 0 ? "c-up" : v < 0 ? "c-down" : "");
+
+      document.getElementById("spStartDate").value = p.start_date;
+      document.getElementById("spEndDate").value = p.end_date;
+      document.getElementById("spBenchmarkSelect").value = p.benchmark;
+      document.getElementById("spCumSub").textContent = `区间 ${p.start_date} ~ ${p.end_date} | 共 ${k.trade_days} 个交易日`;
+      document.getElementById("spRollingTitle").textContent = `二、过去 ${p.flow_window} 日累计净申赎 vs ${bmName} 收益率曲线`;
+      document.getElementById("spRollingSub").textContent =
+        state.spRetMode === "cum" ? `当前口径：${bmName} 区间累计收益率(%)` : `当前口径：${bmName} 同期 ${p.flow_window} 日滚动收益率(%)`;
+
+      document.getElementById("spKpiRow").innerHTML = `
+        <div class="kpi-card">
+          <div class="kpi-title">区间累计净申赎</div>
+          <div class="kpi-row"><span class="kpi-label">${p.start_date} ~ ${p.end_date}</span><span class="kpi-val ${flowCls(k.total_net_flow)}">${fmtNum(k.total_net_flow, 2, true)} 亿元</span></div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-title">最新 ${p.flow_window} 日累计净申赎</div>
+          <div class="kpi-row"><span class="kpi-label">截至 ${p.end_date}</span><span class="kpi-val ${flowCls(latestRollFlow)}">${fmtNum(latestRollFlow, 2, true)} 亿元</span></div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-title">${bmName} 收益率</div>
+          <div class="kpi-row"><span class="kpi-label">区间累计 / 近${p.flow_window}日滚动</span><span class="kpi-val ${retCls(k.bm_pct)}">${fmtNum(k.bm_pct, 2, true)}% / ${fmtNum(latestBmRoll, 2, true)}%</span></div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-title">单日极值参考</div>
+          <div class="kpi-row"><span class="kpi-label">最大净流入 / 最大净流出</span><span class="kpi-val sm"><span class="c-pos">+${fmtNum(k.max_inflow)}</span> / <span class="c-neg">${fmtNum(k.max_outflow)}</span> 亿</span></div>
+        </div>
+      `;
+
+      // 图 1：自选区间累计净申赎曲线（带 dataZoom）
+      getChart("chartSpCumFlow").setOption({
+        tooltip: { trigger: "axis" },
+        legend: { top: 0, left: 0, textStyle: { fontSize: 11 } },
+        grid: { left: 56, right: 56, top: 34, bottom: 52 },
+        dataZoom: [
+          { type: "inside", start: 0, end: 100 },
+          { type: "slider", height: 18, bottom: 6, start: 0, end: 100 },
+        ],
+        xAxis: { type: "category", data: c.dates, ...axisStyle, splitLine: { show: false } },
+        yAxis: [
+          { type: "value", name: "累计净申赎(亿元)", nameTextStyle: { fontSize: 10, color: "#64748b" }, ...axisStyle },
+          { type: "value", name: "当日净申赎(亿元)", nameTextStyle: { fontSize: 10, color: "#94a3b8" }, ...axisStyle, splitLine: { show: false } },
+        ],
+        series: [
+          {
+            name: "累计净申赎曲线(亿元)",
+            type: "line",
+            yAxisIndex: 0,
+            data: c.cum_net_flow,
+            showSymbol: false,
+            smooth: false,
+            lineStyle: { width: 2.2, color: "#2563eb" },
+            areaStyle: {
+              color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+                { offset: 0, color: "rgba(37, 99, 235, 0.22)" },
+                { offset: 1, color: "rgba(37, 99, 235, 0.02)" },
+              ]),
+            },
+            markLine: { silent: true, symbol: "none", lineStyle: { type: "dashed", color: "#94a3b8" }, data: [{ yAxis: 0 }] },
+          },
+          {
+            name: "每日净申赎(右轴)",
+            type: "bar",
+            yAxisIndex: 1,
+            barMaxWidth: 8,
+            data: c.daily_net_flow.map(v => ({
+              value: v,
+              itemStyle: { color: v >= 0 ? "rgba(37, 99, 235, 0.35)" : "rgba(234, 88, 12, 0.35)" },
+            })),
+          },
+        ],
+      }, true);
+
+      // 图 2：过去 N 日累计净申赎 vs 对应指数收益率（双轴同图曲线）
+      const bmSeriesData = state.spRetMode === "cum" ? c.bm_pct : c.bm_rolling_n_ret;
+      const bmSeriesName = state.spRetMode === "cum" ? `${bmName} 累计收益(%)` : `${bmName} ${p.flow_window}日滚动收益(%)`;
+      const etfSeriesData = state.spRetMode === "cum" ? c.twr_pct : c.twr_rolling_n_ret;
+      const etfSeriesName = state.spRetMode === "cum" ? `所选ETF组合累计收益(%)` : `所选ETF组合${p.flow_window}日收益(%)`;
+
+      getChart("chartSpRollingVsIdx").setOption({
+        tooltip: { trigger: "axis" },
+        legend: { top: 0, left: 0, textStyle: { fontSize: 11 } },
+        grid: { left: 56, right: 56, top: 34, bottom: 52 },
+        dataZoom: [
+          { type: "inside", start: 0, end: 100 },
+          { type: "slider", height: 18, bottom: 6, start: 0, end: 100 },
+        ],
+        xAxis: { type: "category", data: c.dates, ...axisStyle, splitLine: { show: false } },
+        yAxis: [
+          { type: "value", name: `${p.flow_window}日累计净申赎(亿)`, nameTextStyle: { fontSize: 10, color: "#2563eb" }, ...axisStyle },
+          {
+            type: "value", name: "收益率(%)", nameTextStyle: { fontSize: 10, color: "#dc2626" },
+            ...axisStyle, splitLine: { show: false },
+            axisLabel: { color: "#64748b", fontSize: 10, formatter: "{value}%" },
+          },
+        ],
+        series: [
+          {
+            name: `过去${p.flow_window}日累计净申赎(亿元)`,
+            type: "line",
+            yAxisIndex: 0,
+            data: c.rolling_n_flow,
+            showSymbol: false,
+            lineStyle: { width: 2.2, color: "#2563eb" },
+            areaStyle: { color: "rgba(37, 99, 235, 0.12)" },
+            markLine: { silent: true, symbol: "none", lineStyle: { type: "dashed", color: "#94a3b8" }, data: [{ yAxis: 0 }] },
+          },
+          {
+            name: bmSeriesName,
+            type: "line",
+            yAxisIndex: 1,
+            data: bmSeriesData,
+            showSymbol: false,
+            lineStyle: { width: 2.0, color: "#dc2626" },
+          },
+          {
+            name: etfSeriesName,
+            type: "line",
+            yAxisIndex: 1,
+            data: etfSeriesData,
+            showSymbol: false,
+            lineStyle: { width: 1.4, type: "dashed", color: "#0d9488" },
+          },
+        ],
+      }, true);
+    }
+
+    function getChart(id) {
+      if (!state.charts[id]) {
+        state.charts[id] = echarts.init(document.getElementById(id));
+      }
+      return state.charts[id];
+    }
+
+    const baseGrid = { left: 48, right: 12, top: 28, bottom: 24 };
+    const axisStyle = {
+      axisLine: { lineStyle: { color: "#e2e8f0" } },
+      axisLabel: { color: "#64748b", fontSize: 10 },
+      splitLine: { lineStyle: { color: "#f1f5f9" } },
+    };
+
+    function renderCharts(data, bmName) {
+      const c = data.charts;
+      const p = data.params;
+
+      document.getElementById("subExcess").textContent = `组合净值收益 vs ${bmName}（%）`;
+      document.getElementById("titleRollCorr").textContent = `过去${p.flow_window}日净申赎 vs 未来${p.fwd_window}日收益滚动相关`;
+      document.getElementById("titleScatter").textContent = `过去${p.flow_window}日净申赎 vs 未来${p.fwd_window}日收益散点`;
+      document.getElementById("subScatter").textContent =
+        `样本 ${c.scatter_points.length} 天 | 相关系数 r = ${fmtNum(data.kpis.overall_corr, 3)}`;
+
+      // 1. 累计净申赎
+      getChart("chartCumFlow").setOption({
+        tooltip: { trigger: "axis", valueFormatter: v => v != null ? `${v} 亿元` : "--" },
+        legend: { top: 0, left: 0, textStyle: { fontSize: 10 }, itemWidth: 12, itemHeight: 6 },
+        grid: baseGrid,
+        xAxis: { type: "category", data: c.dates, ...axisStyle, splitLine: { show: false } },
+        yAxis: { type: "value", ...axisStyle },
+        series: [{
+          name: "累计净申赎(亿元)",
+          type: "line",
+          data: c.cum_net_flow,
+          showSymbol: false,
+          lineStyle: { width: 1.8, color: "#2563eb" },
+          areaStyle: { color: "rgba(37, 99, 235, 0.14)" },
+        }],
+      }, true);
+
+      // 2. ETF 份额
+      getChart("chartShares").setOption({
+        tooltip: { trigger: "axis", valueFormatter: v => v != null ? `${v} 亿份` : "--" },
+        legend: { top: 0, left: 0, textStyle: { fontSize: 10 }, itemWidth: 12, itemHeight: 6 },
+        grid: baseGrid,
+        xAxis: { type: "category", data: c.dates, ...axisStyle, splitLine: { show: false } },
+        yAxis: { type: "value", scale: true, ...axisStyle },
+        series: [
+          {
+            name: "合计份额(亿份)",
+            type: "line",
+            data: c.shares,
+            showSymbol: false,
+            lineStyle: { width: 1.8, color: "#1d4ed8" },
+            areaStyle: { color: "rgba(29, 78, 216, 0.08)" },
+          },
+          {
+            name: "20日均线",
+            type: "line",
+            data: c.shares_ma20,
+            showSymbol: false,
+            lineStyle: { width: 1.2, type: "dashed", color: "#ea580c" },
+          },
+        ],
+      }, true);
+
+      // 3. ETF 规模
+      getChart("chartAum").setOption({
+        tooltip: { trigger: "axis", valueFormatter: v => v != null ? `${v} 亿元` : "--" },
+        legend: { top: 0, left: 0, textStyle: { fontSize: 10 }, itemWidth: 12, itemHeight: 6 },
+        grid: baseGrid,
+        xAxis: { type: "category", data: c.dates, ...axisStyle, splitLine: { show: false } },
+        yAxis: { type: "value", scale: true, ...axisStyle },
+        series: [
+          {
+            name: "实际总规模",
+            type: "line",
+            data: c.aum,
+            showSymbol: false,
+            lineStyle: { width: 1.8, color: "#2563eb" },
+          },
+          {
+            name: "净值驱动模拟规模",
+            type: "line",
+            data: c.sim_aum,
+            showSymbol: false,
+            lineStyle: { width: 1.6, color: "#0d9488" },
+          },
+        ],
+      }, true);
+
+      // 4. 每日净申赎
+      getChart("chartDailyFlow").setOption({
+        tooltip: { trigger: "axis", valueFormatter: v => v != null ? `${v} 亿元` : "--" },
+        grid: baseGrid,
+        xAxis: { type: "category", data: c.dates, ...axisStyle, splitLine: { show: false } },
+        yAxis: { type: "value", ...axisStyle },
+        series: [{
+          name: "当日净申赎(亿元)",
+          type: "bar",
+          data: c.daily_net_flow.map(v => ({
+            value: v,
+            itemStyle: { color: v >= 0 ? "#2563eb" : "#ea580c" },
+          })),
+        }],
+      }, true);
+
+      // 5. 时间加权 vs 资金加权
+      getChart("chartTwrMwr").setOption({
+        tooltip: { trigger: "axis", valueFormatter: v => v != null ? `${v}%` : "--" },
+        legend: { top: 0, left: 0, textStyle: { fontSize: 10 }, itemWidth: 10, itemHeight: 6 },
+        grid: baseGrid,
+        xAxis: { type: "category", data: c.dates, ...axisStyle, splitLine: { show: false } },
+        yAxis: { type: "value", ...axisStyle, axisLabel: { color: "#64748b", fontSize: 10, formatter: "{value}%" } },
+        series: [
+          { name: "时间加权TWR", type: "line", data: c.twr_pct, showSymbol: false, lineStyle: { width: 1.8, color: "#2563eb" } },
+          { name: "资金加权MWR", type: "line", data: c.mwr_pct, showSymbol: false, lineStyle: { width: 1.6, color: "#ea580c" } },
+          { name: "行为差(MWR-TWR)", type: "line", data: c.behavior_gap_pct, showSymbol: false, lineStyle: { width: 1.3, color: "#0d9488" } },
+        ],
+      }, true);
+
+      // 6. 相对基准的超额收益
+      getChart("chartExcess").setOption({
+        tooltip: { trigger: "axis", valueFormatter: v => v != null ? `${v}%` : "--" },
+        legend: { top: 0, left: 0, textStyle: { fontSize: 10 }, itemWidth: 10, itemHeight: 6 },
+        grid: baseGrid,
+        xAxis: { type: "category", data: c.dates, ...axisStyle, splitLine: { show: false } },
+        yAxis: { type: "value", ...axisStyle, axisLabel: { color: "#64748b", fontSize: 10, formatter: "{value}%" } },
+        series: [
+          {
+            name: "超额收益",
+            type: "line",
+            data: c.excess_pct,
+            showSymbol: false,
+            lineStyle: { width: 1.4, color: "#0d9488" },
+            areaStyle: { color: "rgba(13, 148, 136, 0.14)" },
+          },
+          { name: "ETF组合TWR", type: "line", data: c.twr_pct, showSymbol: false, lineStyle: { width: 1.6, color: "#2563eb" } },
+          { name: bmName, type: "line", data: c.bm_pct, showSymbol: false, lineStyle: { width: 1.4, color: "#ea580c" } },
+        ],
+      }, true);
+
+      // 7. 滚动相关性
+      getChart("chartRollCorr").setOption({
+        tooltip: { trigger: "axis" },
+        legend: { top: 0, left: 0, textStyle: { fontSize: 10 }, itemWidth: 10, itemHeight: 6 },
+        grid: baseGrid,
+        xAxis: { type: "category", data: c.dates, ...axisStyle, splitLine: { show: false } },
+        yAxis: { type: "value", min: -1, max: 1, ...axisStyle },
+        series: [{
+          name: `${c.rolling_corr_window}日滚动相关系数`,
+          type: "line",
+          data: c.rolling_corr,
+          showSymbol: false,
+          lineStyle: { width: 1.8, color: "#2563eb" },
+          markLine: {
+            silent: true,
+            symbol: "none",
+            lineStyle: { type: "dashed", color: "#94a3b8" },
+            data: [{ yAxis: 0 }],
+          },
+        }],
+      }, true);
+
+      // 8. 散点图 + OLS 回归线
+      const scatterSeries = [{
+        name: "交易日样本",
+        type: "scatter",
+        symbolSize: 5,
+        itemStyle: { color: "rgba(37, 99, 235, 0.58)" },
+        data: c.scatter_points.map(pt => [pt.x, pt.y, pt.date]),
+      }];
+      if (c.scatter_reg_line && c.scatter_reg_line.length === 2) {
+        scatterSeries.push({
+          name: "线性回归",
+          type: "line",
+          showSymbol: false,
+          lineStyle: { width: 1.6, type: "dashed", color: "#dc2626" },
+          data: c.scatter_reg_line,
+        });
+      }
+      getChart("chartScatter").setOption({
+        tooltip: {
+          trigger: "item",
+          formatter: (param) => {
+            if (!Array.isArray(param.value)) return "";
+            const [x, y, dt] = param.value;
+            return `${dt ? dt + "<br/>" : ""}过去${p.flow_window}日净申赎：<b>${x} 亿元</b><br/>未来${p.fwd_window}日收益：<b>${y}%</b>`;
+          },
+        },
+        grid: { left: 48, right: 16, top: 20, bottom: 28 },
+        xAxis: {
+          type: "value", name: "净申赎(亿)", nameLocation: "middle", nameGap: 18,
+          nameTextStyle: { fontSize: 10, color: "#64748b" }, ...axisStyle,
+        },
+        yAxis: {
+          type: "value", ...axisStyle,
+          axisLabel: { color: "#64748b", fontSize: 10, formatter: "{value}%" },
+        },
+        series: scatterSeries,
+      }, true);
+    }
+
+    function renderDetailTables(details) {
+      const sorted = [...details].sort((a, b) => {
+        const va = a[state.sortKey] ?? -Infinity;
+        const vb = b[state.sortKey] ?? -Infinity;
+        if (typeof va === "string") return state.sortAsc ? va.localeCompare(vb) : vb.localeCompare(va);
+        return state.sortAsc ? va - vb : vb - va;
+      });
+
+      const buildRows = (arr) => arr.map(d => {
+        const flowCls = d.cum_net_flow > 0 ? "c-pos" : d.cum_net_flow < 0 ? "c-neg" : "";
+        const dayCls = d.latest_day_flow > 0 ? "c-pos" : d.latest_day_flow < 0 ? "c-neg" : "";
+        const retCls = d.nav_ret_pct > 0 ? "c-up" : d.nav_ret_pct < 0 ? "c-down" : "";
+        return `<tr>
+          <td><span class="code-link" data-focus="${d.code}">${d.code}</span></td>
+          <td>${d.name} ${d.is_nt ? '<span class="tag-nt">国家队</span>' : ''}</td>
+          <td style="color:#64748b;">${d.nt_group || d.sub_category}</td>
+          <td>${fmtNum(d.latest_nav, 4)}</td>
+          <td>${fmtNum(d.latest_shares_yi, 2)}</td>
+          <td><strong>${fmtNum(d.latest_aum, 2)}</strong></td>
+          <td class="${dayCls}">${fmtNum(d.latest_day_flow, 2, true)}</td>
+          <td class="${flowCls}"><strong>${fmtNum(d.cum_net_flow, 2, true)}</strong></td>
+          <td class="${flowCls}">${fmtNum(d.share_chg_pct, 2, true)}%</td>
+          <td class="${retCls}">${fmtNum(d.nav_ret_pct, 2, true)}%</td>
+        </tr>`;
+      }).join("");
+
+      document.getElementById("detailBodyPreview").innerHTML = buildRows(sorted.slice(0, 15));
+      document.getElementById("detailBodyFull").innerHTML = buildRows(sorted);
+
+      document.querySelectorAll(".code-link[data-focus]").forEach(el => {
+        el.addEventListener("click", () => {
+          state.selectedCodes = new Set([el.dataset.focus]);
+          state.activePreset = "";
+          renderPresetsActive();
+          renderSelectedTags();
+          renderTree();
+          runAnalyze();
+        });
+      });
+    }
+
+    function downloadCsv() {
+      if (state.selectedCodes.size === 0) return;
+      const params = new URLSearchParams({
+        codes: Array.from(state.selectedCodes).join(","),
+        start_date: state.startDate || "",
+        end_date: state.endDate || "",
+        benchmark: state.benchmark,
+        flow_window: String(state.flowWindow),
+        fwd_window: String(state.fwdWindow),
+      });
+      window.location.href = `/api/export_csv?${params.toString()}`;
+    }
+
+    // ── 事件绑定 ──────────────────────────────────────────────────────────
+    document.querySelectorAll(".nav-tab").forEach(tab => {
+      tab.addEventListener("click", () => {
+        document.querySelectorAll(".nav-tab").forEach(t => t.classList.remove("active"));
+        tab.classList.add("active");
+        const activeTab = tab.dataset.tab;
+        document.getElementById("viewOverview").style.display = activeTab === "overview" ? "block" : "none";
+        document.getElementById("viewFlowSpecial").style.display = activeTab === "flowSpecial" ? "block" : "none";
+        document.getElementById("viewDetails").style.display = activeTab === "details" ? "block" : "none";
+        setTimeout(() => Object.values(state.charts).forEach(ch => ch.resize()), 30);
+      });
+    });
+
+    // 专题板块独立控件联动
+    function applyQuickDays(days) {
+      const endStr = state.catalog?.sync_info?.max_date || state.endDate;
+      if (!endStr) return;
+      const endDt = new Date(endStr);
+      const startDt = new Date(endDt.getTime() - days * 86400 * 1000);
+      const minStr = state.catalog?.sync_info?.min_date || "2020-01-01";
+      let s = startDt.toISOString().slice(0, 10);
+      if (s < minStr) s = minStr;
+      state.startDate = s;
+      state.endDate = endStr;
+      document.getElementById("startDate").value = s;
+      document.getElementById("endDate").value = endStr;
+      document.getElementById("spStartDate").value = s;
+      document.getElementById("spEndDate").value = endStr;
+      document.querySelectorAll("#rangeSeg .seg-btn, #spRangeSeg .seg-btn").forEach(b => {
+        b.classList.toggle("active", parseInt(b.dataset.days, 10) === days);
+      });
+      runAnalyze();
+    }
+
+    document.querySelectorAll("#spRangeSeg .seg-btn").forEach(btn => {
+      btn.addEventListener("click", () => applyQuickDays(parseInt(btn.dataset.days, 10)));
+    });
+
+    document.querySelectorAll("#spFlowWinSeg .seg-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const val = parseInt(btn.dataset.val, 10);
+        state.flowWindow = val;
+        document.querySelectorAll("#flowWinSeg .seg-btn, #spFlowWinSeg .seg-btn").forEach(b => {
+          b.classList.toggle("active", parseInt(b.dataset.val, 10) === val);
+        });
+        runAnalyze();
+      });
+    });
+
+    document.querySelectorAll("#spRetModeSeg .seg-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("#spRetModeSeg .seg-btn").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        state.spRetMode = btn.dataset.mode;
+        if (state.lastData) {
+          const bmObj = (state.catalog?.benchmarks || []).find(b => b.code === state.lastData.params.benchmark);
+          renderFlowSpecial(state.lastData, bmObj ? bmObj.name : state.lastData.params.benchmark);
+        }
+      });
+    });
+
+    document.getElementById("spBenchmarkSelect").addEventListener("change", (e) => {
+      state.benchmark = e.target.value;
+      document.getElementById("benchmarkSelect").value = e.target.value;
+      runAnalyze();
+    });
+
+    document.getElementById("btnSpApply").addEventListener("click", () => {
+      state.startDate = document.getElementById("spStartDate").value;
+      state.endDate = document.getElementById("spEndDate").value;
+      document.getElementById("startDate").value = state.startDate;
+      document.getElementById("endDate").value = state.endDate;
+      runAnalyze();
+    });
+
+    document.getElementById("searchInput").addEventListener("input", (e) => {
+      renderTree(e.target.value);
+    });
+
+    document.getElementById("btnApplySearch").addEventListener("click", () => {
+      const raw = document.getElementById("searchInput").value.trim();
+      if (!raw) return;
+      const tokens = raw.split(/[\s,，;；]+/).map(s => s.trim()).filter(Boolean);
+      const validSet = new Set((state.catalog?.etfs || []).map(e => e.code));
+      const matched = tokens.filter(t => validSet.has(t));
+      if (matched.length > 0) {
+        state.selectedCodes = new Set(matched);
+        state.activePreset = "";
+        renderPresetsActive();
+        renderSelectedTags();
+        renderTree("");
+        runAnalyze();
+      } else {
+        renderTree(raw);
+      }
+    });
+
+    document.getElementById("btnResetDefault").addEventListener("click", () => {
+      const def = (state.catalog?.presets || []).find(p => p.id === "nt_all_sh");
+      if (def) {
+        state.activePreset = def.id;
+        state.selectedCodes = new Set(def.codes);
+        document.getElementById("searchInput").value = "";
+        renderPresetsActive();
+        renderSelectedTags();
+        renderTree("");
+        runAnalyze();
+      }
+    });
+
+    document.getElementById("btnClearAll").addEventListener("click", () => {
+      state.selectedCodes.clear();
+      state.activePreset = "";
+      renderPresetsActive();
+      renderSelectedTags();
+      renderTree();
+    });
+
+    document.querySelectorAll("#rangeSeg .seg-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("#rangeSeg .seg-btn").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        const days = parseInt(btn.dataset.days, 10);
+        const endStr = state.catalog?.sync_info?.max_date || state.endDate;
+        if (!endStr) return;
+        const endDt = new Date(endStr);
+        const startDt = new Date(endDt.getTime() - days * 86400 * 1000);
+        const minStr = state.catalog?.sync_info?.min_date || "2020-01-01";
+        let s = startDt.toISOString().slice(0, 10);
+        if (s < minStr) s = minStr;
+        state.startDate = s;
+        state.endDate = endStr;
+        document.getElementById("startDate").value = s;
+        document.getElementById("endDate").value = endStr;
+        runAnalyze();
+      });
+    });
+
+    document.querySelectorAll("#flowWinSeg .seg-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("#flowWinSeg .seg-btn").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        state.flowWindow = parseInt(btn.dataset.val, 10);
+        runAnalyze();
+      });
+    });
+
+    document.querySelectorAll("#fwdWinSeg .seg-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("#fwdWinSeg .seg-btn").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        state.fwdWindow = parseInt(btn.dataset.val, 10);
+        runAnalyze();
+      });
+    });
+
+    document.getElementById("benchmarkSelect").addEventListener("change", (e) => {
+      state.benchmark = e.target.value;
+      runAnalyze();
+    });
+
+    document.getElementById("btnApply").addEventListener("click", () => {
+      state.startDate = document.getElementById("startDate").value;
+      state.endDate = document.getElementById("endDate").value;
+      runAnalyze();
+    });
+
+    document.getElementById("btnTopCsv").addEventListener("click", downloadCsv);
+    document.getElementById("btnDetailCsv").addEventListener("click", downloadCsv);
+
+    document.getElementById("btnSync").addEventListener("click", async () => {
+      showLoading(true, "正在增量同步最新份额与净值...");
+      try {
+        const resp = await fetch("/api/sync?days=30", { method: "POST" });
+        const res = await resp.json();
+        if (!resp.ok) throw new Error(res.detail || "同步失败");
+        alert("同步完成：" + res.detail);
+        await loadCatalog();
+      } catch (e) {
+        alert("同步失败: " + e.message);
+      } finally {
+        showLoading(false);
+      }
+    });
+
+    document.getElementById("btnFormula").addEventListener("click", () => {
+      document.getElementById("formulaModal").classList.add("show");
+    });
+    document.getElementById("btnCloseModal").addEventListener("click", () => {
+      document.getElementById("formulaModal").classList.remove("show");
+    });
+
+    document.querySelectorAll("#fullDetailTable th[data-sort]").forEach(th => {
+      th.addEventListener("click", () => {
+        const key = th.dataset.sort;
+        if (state.sortKey === key) state.sortAsc = !state.sortAsc;
+        else { state.sortKey = key; state.sortAsc = false; }
+        if (state.lastData) renderDetailTables(state.lastData.details);
+      });
+    });
+
+    window.addEventListener("resize", () => {
+      Object.values(state.charts).forEach(ch => ch.resize());
+    });
+
+    loadCatalog();
+  </script>
+</body>
+</html>

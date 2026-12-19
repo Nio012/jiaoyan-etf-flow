@@ -1,0 +1,8 @@
+# 严禁提交敏感环境变量与缓存
+.env
+.env.*
+__pycache__/
+*.py[cod]
+.DS_Store
+.venv/
+*.log

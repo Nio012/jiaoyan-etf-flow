@@ -1,0 +1,120 @@
+# 国家队核心池 + 主流宽基与行业主题 ETF 配置
+# category: 顶层大类（国家队核心 / 宽基 / 行业主题）
+# sub_category: 二级分类（用于左侧分类树展示）
+# national_team_tag: 国家队属性标签（汇金重仓 / 国新诚通 / 宽基核心 / 无）
+
+benchmarks:
+  - code: "sh000300"
+    name: "沪深300"
+  - code: "sh000001"
+    name: "上证指数"
+  - code: "sh000905"
+    name: "中证500"
+  - code: "sh000852"
+    name: "中证1000"
+  - code: "sh000688"
+    name: "科创50"
+  - code: "sz399006"
+    name: "创业板指"
+
+etfs:
+  # ═══════════════════════════════════════════════════════════════════════════
+  # 一、国家队核心重仓宽基（中央汇金投资 / 中央汇金资产 / 国新等定期报告核心标的）
+  # ═══════════════════════════════════════════════════════════════════════════
+  - {code: "510300", exchange: "SH", name: "沪深300ETF(华泰柏瑞)", category: "宽基", sub_category: "大盘/沪深300", nt_group: "汇金核心宽基", is_nt: true}
+  - {code: "510310", exchange: "SH", name: "沪深300ETF易方达", category: "宽基", sub_category: "大盘/沪深300", nt_group: "汇金核心宽基", is_nt: true}
+  - {code: "510330", exchange: "SH", name: "华夏沪深300ETF", category: "宽基", sub_category: "大盘/沪深300", nt_group: "汇金核心宽基", is_nt: true}
+  - {code: "510050", exchange: "SH", name: "上证50ETF(华夏)", category: "宽基", sub_category: "大盘/上证50", nt_group: "汇金核心宽基", is_nt: true}
+  - {code: "510500", exchange: "SH", name: "中证500ETF(南方)", category: "宽基", sub_category: "中盘/中证500", nt_group: "汇金核心宽基", is_nt: true}
+  - {code: "512100", exchange: "SH", name: "中证1000ETF(南方)", category: "宽基", sub_category: "小盘/中证1000", nt_group: "汇金核心宽基", is_nt: true}
+  - {code: "560010", exchange: "SH", name: "中证1000ETF(广发)", category: "宽基", sub_category: "小盘/中证1000", nt_group: "汇金核心宽基", is_nt: true}
+  - {code: "510180", exchange: "SH", name: "上证180ETF(华安)", category: "宽基", sub_category: "大盘/上证系列", nt_group: "汇金核心宽基", is_nt: true}
+  - {code: "588000", exchange: "SH", name: "科创50ETF(华夏)", category: "宽基", sub_category: "科创板", nt_group: "汇金/国家队科创", is_nt: true}
+  - {code: "588080", exchange: "SH", name: "科创板50ETF(易方达)", category: "宽基", sub_category: "科创板", nt_group: "汇金/国家队科创", is_nt: true}
+  - {code: "510760", exchange: "SH", name: "上证综指ETF(国泰)", category: "宽基", sub_category: "大盘/上证系列", nt_group: "国家队护盘关注", is_nt: true}
+  - {code: "510210", exchange: "SH", name: "上证指数ETF(富国)", category: "宽基", sub_category: "大盘/上证系列", nt_group: "国家队护盘关注", is_nt: true}
+  - {code: "512500", exchange: "SH", name: "中证500ETF华夏", category: "宽基", sub_category: "中盘/中证500", nt_group: "汇金核心宽基", is_nt: true}
+  - {code: "510510", exchange: "SH", name: "中证500ETF广发", category: "宽基", sub_category: "中盘/中证500", nt_group: "汇金核心宽基", is_nt: true}
+  - {code: "563000", exchange: "SH", name: "中国A50ETF(易方达)", category: "宽基", sub_category: "大盘/A50与A500", nt_group: "国家队护盘关注", is_nt: true}
+  - {code: "510880", exchange: "SH", name: "红利ETF(华泰柏瑞)", category: "宽基", sub_category: "红利/央企", nt_group: "国新/央企红利", is_nt: true}
+  - {code: "512890", exchange: "SH", name: "红利低波ETF(华泰柏瑞)", category: "宽基", sub_category: "红利/央企", nt_group: "国新/央企红利", is_nt: true}
+  - {code: "515960", exchange: "SH", name: "央企科技引领ETF", category: "宽基", sub_category: "红利/央企", nt_group: "国新/央企红利", is_nt: true}
+  - {code: "515950", exchange: "SH", name: "央企股东回报ETF", category: "宽基", sub_category: "红利/央企", nt_group: "国新/央企红利", is_nt: true}
+  - {code: "512950", exchange: "SH", name: "央企结构调整ETF", category: "宽基", sub_category: "红利/央企", nt_group: "国新/央企红利", is_nt: true}
+  # 深市国家队核心（接入 Tushare 后自动补全历史日频；默认保留最新日频+季报基准）
+  - {code: "159919", exchange: "SZ", name: "沪深300ETF(嘉实)", category: "宽基", sub_category: "大盘/沪深300", nt_group: "汇金核心宽基", is_nt: true}
+  - {code: "159915", exchange: "SZ", name: "创业板ETF(易方达)", category: "宽基", sub_category: "创业板", nt_group: "汇金核心宽基", is_nt: true}
+  - {code: "159949", exchange: "SZ", name: "创业板50ETF(华安)", category: "宽基", sub_category: "创业板", nt_group: "", is_nt: false}
+  - {code: "159952", exchange: "SZ", name: "创业板ETF广发", category: "宽基", sub_category: "创业板", nt_group: "", is_nt: false}
+  - {code: "159845", exchange: "SZ", name: "中证1000ETF(华夏)", category: "宽基", sub_category: "小盘/中证1000", nt_group: "汇金核心宽基", is_nt: true}
+
+  # ═══════════════════════════════════════════════════════════════════════════
+  # 二、其他主流宽基与策略 ETF（沪市全量日频官方覆盖）
+  # ═══════════════════════════════════════════════════════════════════════════
+  - {code: "512050", exchange: "SH", name: "A500ETF基金(华夏)", category: "宽基", sub_category: "大盘/A50与A500", nt_group: "", is_nt: false}
+  - {code: "560500", exchange: "SH", name: "A500ETF指数(华泰柏瑞)", category: "宽基", sub_category: "大盘/A50与A500", nt_group: "", is_nt: false}
+  - {code: "510580", exchange: "SH", name: "中证500ETF(易方达)", category: "宽基", sub_category: "中盘/中证500", nt_group: "", is_nt: false}
+  - {code: "563300", exchange: "SH", name: "中证2000ETF(华泰柏瑞)", category: "宽基", sub_category: "小盘/中证2000", nt_group: "", is_nt: false}
+  - {code: "588200", exchange: "SH", name: "科创芯片ETF(嘉实)", category: "行业主题", sub_category: "半导体/芯片", nt_group: "", is_nt: false}
+  - {code: "588050", exchange: "SH", name: "科创ETF(工银)", category: "宽基", sub_category: "科创板", nt_group: "", is_nt: false}
+  - {code: "588100", exchange: "SH", name: "科创100ETF(嘉实)", category: "宽基", sub_category: "科创板", nt_group: "", is_nt: false}
+  - {code: "588300", exchange: "SH", name: "双创50ETF(南方)", category: "宽基", sub_category: "双创/创业代理", nt_group: "", is_nt: false}
+  - {code: "588380", exchange: "SH", name: "双创50ETF(华夏)", category: "宽基", sub_category: "双创/创业代理", nt_group: "", is_nt: false}
+  - {code: "588310", exchange: "SH", name: "双创50ETF(嘉实)", category: "宽基", sub_category: "双创/创业代理", nt_group: "", is_nt: false}
+  - {code: "513050", exchange: "SH", name: "中概互联网ETF(易方达)", category: "宽基", sub_category: "港股/跨境", nt_group: "", is_nt: false}
+  - {code: "513180", exchange: "SH", name: "恒生科技指数ETF(华夏)", category: "宽基", sub_category: "港股/跨境", nt_group: "", is_nt: false}
+  - {code: "513130", exchange: "SH", name: "恒生科技ETF(华泰柏瑞)", category: "宽基", sub_category: "港股/跨境", nt_group: "", is_nt: false}
+  - {code: "513060", exchange: "SH", name: "恒生医疗ETF(博时)", category: "宽基", sub_category: "港股/跨境", nt_group: "", is_nt: false}
+  - {code: "513500", exchange: "SH", name: "标普500ETF(博时)", category: "宽基", sub_category: "港股/跨境", nt_group: "", is_nt: false}
+  - {code: "513100", exchange: "SH", name: "纳指ETF(国泰)", category: "宽基", sub_category: "港股/跨境", nt_group: "", is_nt: false}
+  - {code: "518880", exchange: "SH", name: "黄金ETF(华安)", category: "宽基", sub_category: "商品/黄金", nt_group: "", is_nt: false}
+  - {code: "511090", exchange: "SH", name: "30年国债ETF(鹏扬)", category: "宽基", sub_category: "债券/防御", nt_group: "", is_nt: false}
+
+  # ═══════════════════════════════════════════════════════════════════════════
+  # 三、主流行业与主题 ETF（全部沪市官方日频精准覆盖）
+  # ═══════════════════════════════════════════════════════════════════════════
+  # 半导体 / 科技 / AI
+  - {code: "512480", exchange: "SH", name: "半导体ETF(国联安)", category: "行业主题", sub_category: "半导体/芯片", nt_group: "", is_nt: false}
+  - {code: "512760", exchange: "SH", name: "芯片ETF(国泰)", category: "行业主题", sub_category: "半导体/芯片", nt_group: "", is_nt: false}
+  - {code: "515000", exchange: "SH", name: "科技ETF(华宝)", category: "行业主题", sub_category: "科技/AI", nt_group: "", is_nt: false}
+  - {code: "515880", exchange: "SH", name: "通信ETF(国泰)", category: "行业主题", sub_category: "科技/AI", nt_group: "", is_nt: false}
+  - {code: "515050", exchange: "SH", name: "5G通信ETF(华夏)", category: "行业主题", sub_category: "科技/AI", nt_group: "", is_nt: false}
+  - {code: "512720", exchange: "SH", name: "计算机ETF(国泰)", category: "行业主题", sub_category: "科技/AI", nt_group: "", is_nt: false}
+  - {code: "515980", exchange: "SH", name: "人工智能ETF(华富)", category: "行业主题", sub_category: "科技/AI", nt_group: "", is_nt: false}
+  - {code: "512980", exchange: "SH", name: "传媒ETF(广发)", category: "行业主题", sub_category: "科技/AI", nt_group: "", is_nt: false}
+  - {code: "562500", exchange: "SH", name: "机器人ETF(华夏)", category: "行业主题", sub_category: "科技/AI", nt_group: "", is_nt: false}
+
+  # 金融 / 证券 / 银行
+  - {code: "512880", exchange: "SH", name: "证券ETF(国泰)", category: "行业主题", sub_category: "金融/券商", nt_group: "", is_nt: false}
+  - {code: "512000", exchange: "SH", name: "券商ETF(华宝)", category: "行业主题", sub_category: "金融/券商", nt_group: "", is_nt: false}
+  - {code: "512800", exchange: "SH", name: "银行ETF(华宝)", category: "行业主题", sub_category: "金融/券商", nt_group: "", is_nt: false}
+  - {code: "512070", exchange: "SH", name: "证券保险ETF(易方达)", category: "行业主题", sub_category: "金融/券商", nt_group: "", is_nt: false}
+
+  # 医药 / 医疗
+  - {code: "512170", exchange: "SH", name: "医疗ETF(华宝)", category: "行业主题", sub_category: "医药医疗", nt_group: "", is_nt: false}
+  - {code: "512010", exchange: "SH", name: "医药ETF(易方达)", category: "行业主题", sub_category: "医药医疗", nt_group: "", is_nt: false}
+  - {code: "512290", exchange: "SH", name: "生物医药ETF(国泰)", category: "行业主题", sub_category: "医药医疗", nt_group: "", is_nt: false}
+  - {code: "560080", exchange: "SH", name: "中药ETF(汇添富)", category: "行业主题", sub_category: "医药医疗", nt_group: "", is_nt: false}
+
+  # 消费 / 白酒
+  - {code: "512690", exchange: "SH", name: "酒ETF(鹏华)", category: "行业主题", sub_category: "消费白酒", nt_group: "", is_nt: false}
+  - {code: "515170", exchange: "SH", name: "食品饮料ETF(华夏)", category: "行业主题", sub_category: "消费白酒", nt_group: "", is_nt: false}
+  - {code: "510150", exchange: "SH", name: "消费ETF(招商)", category: "行业主题", sub_category: "消费白酒", nt_group: "", is_nt: false}
+
+  # 新能源 / 光伏 / 制造
+  - {code: "515790", exchange: "SH", name: "光伏ETF(华泰柏瑞)", category: "行业主题", sub_category: "新能源/光伏", nt_group: "", is_nt: false}
+  - {code: "516160", exchange: "SH", name: "新能源ETF(南方)", category: "行业主题", sub_category: "新能源/光伏", nt_group: "", is_nt: false}
+  - {code: "515030", exchange: "SH", name: "新能源车ETF(华夏)", category: "行业主题", sub_category: "新能源/光伏", nt_group: "", is_nt: false}
+  - {code: "516110", exchange: "SH", name: "汽车ETF(国泰)", category: "行业主题", sub_category: "新能源/光伏", nt_group: "", is_nt: false}
+
+  # 军工
+  - {code: "512660", exchange: "SH", name: "军工ETF(国泰)", category: "行业主题", sub_category: "国防军工", nt_group: "", is_nt: false}
+  - {code: "512710", exchange: "SH", name: "军工龙头ETF(富国)", category: "行业主题", sub_category: "国防军工", nt_group: "", is_nt: false}
+
+  # 周期 / 资源 / 煤炭 / 有色 / 化工 / 地产
+  - {code: "515220", exchange: "SH", name: "煤炭ETF(国泰)", category: "行业主题", sub_category: "周期资源", nt_group: "", is_nt: false}
+  - {code: "512400", exchange: "SH", name: "有色金属ETF(南方)", category: "行业主题", sub_category: "周期资源", nt_group: "", is_nt: false}
+  - {code: "516020", exchange: "SH", name: "化工ETF(华宝)", category: "行业主题", sub_category: "周期资源", nt_group: "", is_nt: false}
+  - {code: "515210", exchange: "SH", name: "钢铁ETF(国泰)", category: "行业主题", sub_category: "周期资源", nt_group: "", is_nt: false}
+  - {code: "512200", exchange: "SH", name: "房地产ETF(南方)", category: "行业主题", sub_category: "周期资源", nt_group: "", is_nt: false}
+  - {code: "516970", exchange: "SH", name: "基建50ETF(广发)", category: "行业主题", sub_category: "周期资源", nt_group: "", is_nt: false}
