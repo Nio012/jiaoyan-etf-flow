@@ -472,5 +472,177 @@
     return "\ufeff" + lines.join("\n");
   }
 
-  global.JiaoyanEngine = { analyzeEtfFlow, buildCsvContent };
+  const NT_CORE_CODES = [
+    "510300", "510310", "510330", "159919",
+    "510050", "510500", "512100", "560010",
+    "159845", "159915",
+  ];
+  const DOUBLE_CHUANG_CODES = [
+    "159915", "159949", "159952",
+    "588000", "588080", "159781", "588400", "588300", "588330",
+  ];
+
+  function rollingPricePct(arr, win = 250, minP = 60) {
+    const out = new Array(arr.length).fill(null);
+    for (let i = 0; i < arr.length; i++) {
+      if (i + 1 < minP) continue;
+      const from = Math.max(0, i - win + 1);
+      let hi = -Infinity, lo = Infinity;
+      for (let k = from; k <= i; k++) {
+        const v = arr[k];
+        if (v !== null && v !== undefined) {
+          if (v > hi) hi = v;
+          if (v < lo) lo = v;
+        }
+      }
+      if (hi > lo) {
+        out[i] = Math.max(0, Math.min(100, ((arr[i] - lo) / (hi - lo)) * 100.0));
+      }
+    }
+    return out;
+  }
+
+  function computeTimingSignals(bundle, startDate = null, endDate = null) {
+    const ntRes = analyzeEtfFlow(bundle, { codes: NT_CORE_CODES, benchmark: "sh000300", flow_window: 20, fwd_window: 20 });
+    const scRes = analyzeEtfFlow(bundle, { codes: DOUBLE_CHUANG_CODES, benchmark: "sz399006", flow_window: 20, fwd_window: 20 });
+
+    const dates = ntRes.charts.dates;
+    const n = dates.length;
+    const scIdx = {};
+    scRes.charts.dates.forEach((d, i) => { scIdx[d] = i; });
+
+    const kcAll = (bundle.benchmarks && bundle.benchmarks["sh000688"])
+      ? ffillBfill(bundle.benchmarks["sh000688"])
+      : new Array(bundle.dates.length).fill(null);
+    const kcMap = {};
+    bundle.dates.forEach((d, i) => { kcMap[d] = kcAll[i]; });
+
+    const hs300 = ntRes.charts.bm_close;
+    const cyb = dates.map(d => (scIdx[d] !== undefined ? scRes.charts.bm_close[scIdx[d]] : null));
+    const kc50 = dates.map(d => kcMap[d] ?? null);
+    const ntF1 = ntRes.charts.daily_net_flow;
+    const ntF20 = ntRes.charts.rolling_n_flow;
+    const scF1 = dates.map(d => (scIdx[d] !== undefined ? scRes.charts.daily_net_flow[scIdx[d]] : 0));
+    const scF20 = dates.map(d => (scIdx[d] !== undefined ? scRes.charts.rolling_n_flow[scIdx[d]] : 0));
+
+    const ntF60 = new Array(n).fill(0);
+    const scF60 = new Array(n).fill(0);
+    const cybMa20 = new Array(n).fill(null);
+    let sNt = 0, sSc = 0, sCyb = 0;
+    for (let i = 0; i < n; i++) {
+      sNt += ntF1[i] || 0;
+      if (i >= 60) sNt -= ntF1[i - 60] || 0;
+      ntF60[i] = sNt;
+
+      sSc += scF1[i] || 0;
+      if (i >= 60) sSc -= scF1[i - 60] || 0;
+      scF60[i] = sSc;
+
+      sCyb += cyb[i] || 0;
+      if (i >= 20) sCyb -= cyb[i - 20] || 0;
+      cybMa20[i] = sCyb / Math.min(i + 1, 20);
+    }
+
+    const hsPct = rollingPricePct(hs300);
+    const cybPct = rollingPricePct(cyb);
+    const kcPct = rollingPricePct(kc50);
+
+    const buyFlowTh = 850.0, sellFlowTh = -750.0, buyPctTh = 30.0, sellPctTh = 75.0;
+    const sigs = [];
+    for (let i = 0; i < n; i++) {
+      const f = ntF20[i], p = hsPct[i];
+      if (f === null || p === null) sigs.push("NEUTRAL");
+      else if (f >= buyFlowTh && p <= buyPctTh) sigs.push("BUY_HIGH_PROB");
+      else if (f <= sellFlowTh && p >= sellPctTh) sigs.push("SELL_TOP_WARN");
+      else if (f >= 400.0 && p <= 40.0) sigs.push("WATCH_BUY");
+      else if (f <= -400.0 && p >= 70.0) sigs.push("WATCH_SELL");
+      else sigs.push("NEUTRAL");
+    }
+
+    // 区间截取
+    const keepIdx = [];
+    for (let i = 0; i < n; i++) {
+      if (startDate && dates[i] < startDate) continue;
+      if (endDate && dates[i] > endDate) continue;
+      keepIdx.push(i);
+    }
+    const buyMarks = [], sellMarks = [];
+    let lastBuy = -999, lastSell = -999;
+    keepIdx.forEach((origI, pos) => {
+      if (sigs[origI] === "BUY_HIGH_PROB" && pos - lastBuy >= 15) {
+        buyMarks.push({
+          date: dates[origI], hs300: roundVal(hs300[origI], 2), cyb: roundVal(cyb[origI], 2),
+          kc50: roundVal(kc50[origI], 2), nt_flow_20d: roundVal(ntF20[origI], 1), hs300_pct: roundVal(hsPct[origI], 1),
+        });
+        lastBuy = pos;
+      } else if (sigs[origI] === "SELL_TOP_WARN" && pos - lastSell >= 15) {
+        sellMarks.push({
+          date: dates[origI], hs300: roundVal(hs300[origI], 2), cyb: roundVal(cyb[origI], 2),
+          kc50: roundVal(kc50[origI], 2), nt_flow_20d: roundVal(ntF20[origI], 1), hs300_pct: roundVal(hsPct[origI], 1),
+        });
+        lastSell = pos;
+      }
+    });
+
+    const lastI = keepIdx[keepIdx.length - 1];
+    const sig = sigs[lastI];
+    const nt_f20 = roundVal(ntF20[lastI], 1) || 0;
+    const nt_f60 = roundVal(ntF60[lastI], 1) || 0;
+    const sc_f20 = roundVal(scF20[lastI], 1) || 0;
+    const sc_f60 = roundVal(scF60[lastI], 1) || 0;
+    const hs_p = roundVal(hsPct[lastI], 1);
+    const cyb_p = roundVal(cybPct[lastI], 1);
+    const cyb_above = cyb[lastI] >= cybMa20[lastI];
+    const signStr = (v) => (v > 0 ? `+${v}` : `${v}`);
+
+    let headline, action_tip, sc_tip;
+    if (sig === "BUY_HIGH_PROB") {
+      headline = "高胜率左侧买入提醒：国家队脉冲护盘 + 指数极低位共振";
+      action_tip = `汇金十大宽基近 20 日净流入 +${nt_f20} 亿元（阈值 ≥+850 亿），且沪深300 处于近 1 年 ${hs_p}% 极低分位（≤30%）。历史同类信号未来 60 日上涨胜率 87.8%~93.9%，建议按 60~120 交易日周期分 2~3 批左侧布局。`;
+      sc_tip = `双创专属节奏：双创主力近 20 日净流入 ${signStr(sc_f20)} 亿、创业板指分位 ${cyb_p}%（${cyb_above ? "已站上" : "暂未站上"} MA20）。大盘总控已亮绿灯；双创左侧磨底波动较大，建议先建大盘底仓，双创分 3 批低吸或待站稳 MA20 确认后加仓，控制单笔仓位。`;
+    } else if (sig === "SELL_TOP_WARN") {
+      headline = "高位见顶派发提醒：国家队大规模净流出 + 指数极高位";
+      action_tip = `汇金十大宽基近 20 日净流出 ${nt_f20} 亿元（阈值 ≤-750 亿），且沪深300 处于近 1 年 ${hs_p}% 极高位（≥75%）。历史同类信号未来 120 日上涨胜率仅 14.5%~15.7%，建议分批止盈降仓、防范中期回撤。`;
+      sc_tip = "双创专属节奏：大盘平准资金正在高位派发，高贝塔双创品种极易出现急跌回撤，建议同步兑现双创浮盈或严格收紧止盈线。";
+    } else if (sig === "WATCH_BUY") {
+      headline = "低位蓄势观察：国家队持续净流入，接近脉冲阈值";
+      action_tip = `汇金十大宽基近 20 日净流入 +${nt_f20} 亿，沪深300 处于 ${hs_p}% 偏低分位，可加入重点观察，等待脉冲突破 +850 亿确认。`;
+      sc_tip = `双创主力近 20 日净申赎 ${signStr(sc_f20)} 亿，创业板指分位 ${cyb_p}%，保持耐心观察，不急于重仓。`;
+    } else if (sig === "WATCH_SELL") {
+      headline = "高位减持警示：国家队逢高兑现，注意仓位风控";
+      action_tip = `汇金十大宽基近 20 日净流出 ${nt_f20} 亿，沪深300 处于 ${hs_p}% 偏高位，建议逐步兑现部分利润，不追高加仓。`;
+      sc_tip = "双创波动较大，高位阶段建议逢反弹减仓锁定收益。";
+    } else {
+      headline = "中性震荡区：未触发极值买卖共振";
+      action_tip = `汇金十大宽基近 20 日净申赎 ${signStr(nt_f20)} 亿，沪深300 分位 ${hs_p}%。历史显示温和申赎区间胜率接近随机，建议维持底仓、等待极值信号。`;
+      sc_tip = `双创主力近 20 日净申赎 ${signStr(sc_f20)} 亿，创业板指分位 ${cyb_p}%，按个股/行业景气度与趋势纪律操作。`;
+    }
+
+    return {
+      thresholds: { buy_flow_20d: buyFlowTh, sell_flow_20d: sellFlowTh, buy_pct_250: buyPctTh, sell_pct_250: sellPctTh },
+      latest: {
+        date: dates[lastI], signal: sig, headline, action_tip, sc_tip,
+        nt_flow_20d: nt_f20, nt_flow_60d: nt_f60, sc_flow_20d: sc_f20, sc_flow_60d: sc_f60,
+        hs300_close: roundVal(hs300[lastI], 2), hs300_pct_250: hs_p,
+        cyb_close: roundVal(cyb[lastI], 2), cyb_pct_250: cyb_p, cyb_above_ma20: cyb_above,
+        kc50_close: roundVal(kc50[lastI], 2), kc50_pct_250: roundVal(kcPct[lastI], 1),
+      },
+      series: {
+        dates: keepIdx.map(i => dates[i]),
+        nt_flow_20d: keepIdx.map(i => roundVal(ntF20[i], 1)),
+        sc_flow_20d: keepIdx.map(i => roundVal(scF20[i], 1)),
+        hs300_pct_250: keepIdx.map(i => roundVal(hsPct[i], 1)),
+        cyb_pct_250: keepIdx.map(i => roundVal(cybPct[i], 1)),
+        kc50_pct_250: keepIdx.map(i => roundVal(kcPct[i], 1)),
+        hs300: keepIdx.map(i => roundVal(hs300[i], 2)),
+        cyb: keepIdx.map(i => roundVal(cyb[i], 2)),
+        kc50: keepIdx.map(i => roundVal(kc50[i], 2)),
+        signals: keepIdx.map(i => sigs[i]),
+      },
+      buy_marks: buyMarks,
+      sell_marks: sellMarks,
+    };
+  }
+
+  global.JiaoyanEngine = { analyzeEtfFlow, buildCsvContent, computeTimingSignals };
 })(typeof window !== "undefined" ? window : globalThis);

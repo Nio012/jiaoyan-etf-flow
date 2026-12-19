@@ -41,11 +41,12 @@ etfs:
   - {code: "515960", exchange: "SH", name: "央企科技引领ETF", category: "宽基", sub_category: "红利/央企", nt_group: "国新/央企红利", is_nt: true}
   - {code: "515950", exchange: "SH", name: "央企股东回报ETF", category: "宽基", sub_category: "红利/央企", nt_group: "国新/央企红利", is_nt: true}
   - {code: "512950", exchange: "SH", name: "央企结构调整ETF", category: "宽基", sub_category: "红利/央企", nt_group: "国新/央企红利", is_nt: true}
-  # 深市国家队核心（接入 Tushare 后自动补全历史日频；默认保留最新日频+季报基准）
+  # 深市国家队核心（已通过同花顺 fuyao 补全近3年精确日频份额）
   - {code: "159919", exchange: "SZ", name: "沪深300ETF(嘉实)", category: "宽基", sub_category: "大盘/沪深300", nt_group: "汇金核心宽基", is_nt: true}
   - {code: "159915", exchange: "SZ", name: "创业板ETF(易方达)", category: "宽基", sub_category: "创业板", nt_group: "汇金核心宽基", is_nt: true}
   - {code: "159949", exchange: "SZ", name: "创业板50ETF(华安)", category: "宽基", sub_category: "创业板", nt_group: "", is_nt: false}
   - {code: "159952", exchange: "SZ", name: "创业板ETF广发", category: "宽基", sub_category: "创业板", nt_group: "", is_nt: false}
+  - {code: "159781", exchange: "SZ", name: "双创50ETF(易方达)", category: "宽基", sub_category: "双创/创业代理", nt_group: "", is_nt: false}
   - {code: "159845", exchange: "SZ", name: "中证1000ETF(华夏)", category: "宽基", sub_category: "小盘/中证1000", nt_group: "汇金核心宽基", is_nt: true}
 
   # ═══════════════════════════════════════════════════════════════════════════
@@ -58,8 +59,10 @@ etfs:
   - {code: "588200", exchange: "SH", name: "科创芯片ETF(嘉实)", category: "行业主题", sub_category: "半导体/芯片", nt_group: "", is_nt: false}
   - {code: "588050", exchange: "SH", name: "科创ETF(工银)", category: "宽基", sub_category: "科创板", nt_group: "", is_nt: false}
   - {code: "588100", exchange: "SH", name: "科创100ETF(嘉实)", category: "宽基", sub_category: "科创板", nt_group: "", is_nt: false}
+  - {code: "588400", exchange: "SH", name: "双创50ETF(华夏)", category: "宽基", sub_category: "双创/创业代理", nt_group: "", is_nt: false}
   - {code: "588300", exchange: "SH", name: "双创50ETF(南方)", category: "宽基", sub_category: "双创/创业代理", nt_group: "", is_nt: false}
-  - {code: "588380", exchange: "SH", name: "双创50ETF(华夏)", category: "宽基", sub_category: "双创/创业代理", nt_group: "", is_nt: false}
+  - {code: "588330", exchange: "SH", name: "双创龙头ETF(华宝)", category: "宽基", sub_category: "双创/创业代理", nt_group: "", is_nt: false}
+  - {code: "588380", exchange: "SH", name: "双创50ETF(华夏旧)", category: "宽基", sub_category: "双创/创业代理", nt_group: "", is_nt: false}
   - {code: "588310", exchange: "SH", name: "双创50ETF(嘉实)", category: "宽基", sub_category: "双创/创业代理", nt_group: "", is_nt: false}
   - {code: "513050", exchange: "SH", name: "中概互联网ETF(易方达)", category: "宽基", sub_category: "港股/跨境", nt_group: "", is_nt: false}
   - {code: "513180", exchange: "SH", name: "恒生科技指数ETF(华夏)", category: "宽基", sub_category: "港股/跨境", nt_group: "", is_nt: false}

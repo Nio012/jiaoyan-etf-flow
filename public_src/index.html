@@ -261,6 +261,47 @@
     .chart-sub { font-size: 10px; color: #94a3b8; margin-top: 1px; }
     .chart-box { width: 100%; height: 220px; }
 
+    /* 顶部实时买卖信号提醒横幅 */
+    .signal-banner {
+      border-radius: 7px;
+      padding: 9px 12px;
+      margin-bottom: 10px;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      border: 1px solid var(--border);
+      background: #fff;
+    }
+    .signal-banner.buy {
+      background: linear-gradient(90deg, #ecfdf5, #f0fdf4);
+      border-color: #86efac;
+      color: #14532d;
+    }
+    .signal-banner.sell {
+      background: linear-gradient(90deg, #fef2f2, #fff1f2);
+      border-color: #fca5a5;
+      color: #7f1d1d;
+    }
+    .signal-banner.watch {
+      background: linear-gradient(90deg, #fffbeb, #fefce8);
+      border-color: #fcd34d;
+      color: #78350f;
+    }
+    .signal-banner.neutral {
+      background: #f8fafc;
+      border-color: #e2e8f0;
+      color: #334155;
+    }
+    .sig-badge {
+      display: inline-block; padding: 2px 7px; border-radius: 4px;
+      font-size: 11px; font-weight: 700; margin-right: 6px;
+    }
+    .sig-badge.buy { background: #16a34a; color: #fff; }
+    .sig-badge.sell { background: #dc2626; color: #fff; }
+    .sig-badge.watch { background: #d97706; color: #fff; }
+    .sig-badge.neutral { background: #64748b; color: #fff; }
+
     /* 净申赎独立专题板块 */
     .flow-toolbar {
       background: var(--card);
@@ -387,6 +428,7 @@
       <div class="nav-tabs">
         <button class="nav-tab active" data-tab="overview">综合分析</button>
         <button class="nav-tab" data-tab="flowSpecial">净申赎与指数联动</button>
+        <button class="nav-tab" data-tab="signals">择时信号与触发趋势</button>
         <button class="nav-tab" data-tab="details">成分明细与排序</button>
       </div>
     </div>
@@ -436,6 +478,14 @@
       <div class="meta-strip">
         <div id="metaSummary">统计区间：<strong>-</strong></div>
         <div id="metaBenchmark">基准对比：<strong>沪深300</strong> | 窗口：<strong>过去 20 日净申赎 → 未来 20 日收益</strong></div>
+      </div>
+      <div class="signal-banner neutral" id="signalAlertBanner" style="display:none;">
+        <div style="flex:1;min-width:0;">
+          <div style="font-size:13px;font-weight:700;margin-bottom:3px;" id="sigBannerTitle"></div>
+          <div style="font-size:11.5px;line-height:1.55;" id="sigBannerDesc"></div>
+          <div style="font-size:11px;margin-top:3px;opacity:0.9;" id="sigBannerSc"></div>
+        </div>
+        <button class="btn btn-sm btn-primary" id="btnJumpSignals" style="flex-shrink:0;">查看触发趋势图 →</button>
       </div>
       <div class="warning-banner" id="warningBanner"></div>
 
@@ -599,7 +649,58 @@
         </div>
       </div>
 
-      <!-- 视图 3：完整明细表 -->
+      <!-- 视图 3：独立板块「择时信号与触发趋势」 -->
+      <div id="viewSignals" style="display:none;">
+        <div class="flow-toolbar">
+          <div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px;">
+            <strong style="font-size:13px;">国家队双因子择时监控（沪深十大宽基总控 + 双创共振）</strong>
+            <div class="ctrl-group">
+              <span class="ctrl-label">实战映射标的</span>
+              <div class="seg-group" id="sigIdxSeg">
+                <button class="seg-btn active" data-idx="hs300">沪深300</button>
+                <button class="seg-btn" data-idx="cyb">创业板指</button>
+                <button class="seg-btn" data-idx="kc50">科创50</button>
+              </div>
+            </div>
+          </div>
+          <span style="font-size:11px;color:#64748b;">买入阈值：20日净流入 ≥ +850亿 且 分位 ≤ 30% ｜ 卖出阈值：20日净流出 ≤ -750亿 且 分位 ≥ 75%</span>
+        </div>
+
+        <div class="flow-kpi-row" id="sigKpiRow"></div>
+
+        <div class="flow-chart-card">
+          <div class="panel-head">
+            <div>
+              <strong style="font-size:13px;" id="sigMapTitle">一、基准指数走势与历史买卖提醒点位验证</strong>
+              <span style="color:#94a3b8;font-size:11px;margin-left:8px;">绿点 = 高胜率左侧买入提醒 ｜ 红点 = 高位见顶派发提醒（严格无未来函数）</span>
+            </div>
+            <span id="sigMapSub" style="font-size:11px;color:#64748b;"></span>
+          </div>
+          <div class="flow-chart-box" id="chartSigIndexMap"></div>
+        </div>
+
+        <div class="flow-chart-card">
+          <div class="panel-head">
+            <div>
+              <strong style="font-size:13px;">二、触发因子 1：国家队十大宽基 20 日累计净申赎趋势（亿元）</strong>
+              <span style="color:#94a3b8;font-size:11px;margin-left:8px;">绿虚线 +850亿（脉冲抄底线）｜ 红虚线 -750亿（高位派发线）｜ 右轴虚线：双创主力20日净申赎</span>
+            </div>
+          </div>
+          <div class="flow-chart-box" id="chartSigFlowTrend"></div>
+        </div>
+
+        <div class="flow-chart-card">
+          <div class="panel-head">
+            <div>
+              <strong style="font-size:13px;">三、触发因子 2：沪深300 & 创业板指 滚动 250 日价格分位趋势（0%–100%）</strong>
+              <span style="color:#94a3b8;font-size:11px;margin-left:8px;">绿虚线 30%（低位安全线）｜ 红虚线 75%（高位警戒线）</span>
+            </div>
+          </div>
+          <div class="flow-chart-box" id="chartSigPctTrend"></div>
+        </div>
+      </div>
+
+      <!-- 视图 4：完整明细表 -->
       <div id="viewDetails" style="display:none;">
         <section class="panel-card">
           <div class="panel-head">
@@ -638,7 +739,8 @@
         <button class="seg-btn" data-days="30">近1月</button>
         <button class="seg-btn" data-days="90">近3月</button>
         <button class="seg-btn" data-days="180">近6月</button>
-        <button class="seg-btn active" data-days="365">近1年</button>
+        <button class="seg-btn" data-days="365">近1年</button>
+        <button class="seg-btn active" data-days="1200">全部(3年)</button>
       </div>
     </div>
 
@@ -712,6 +814,8 @@
       flowWindow: 20,
       fwdWindow: 20,
       spRetMode: "cum",
+      sigIdxKey: "hs300",
+      signalData: null,
       lastData: null,
       sortKey: "cum_net_flow",
       sortAsc: false,
@@ -789,7 +893,195 @@
 
       renderSelectedTags();
       renderTree();
-      await runAnalyze();
+      await Promise.all([runAnalyze(), loadSignals()]);
+    }
+
+    async function loadSignals() {
+      if (!state.bundle) return;
+      try {
+        state.signalData = window.JiaoyanEngine.computeTimingSignals(state.bundle);
+        renderSignalBanner(state.signalData);
+        renderSignalSection(state.signalData);
+      } catch (e) {
+        console.warn("计算择时信号失败:", e);
+      }
+    }
+
+    function renderSignalBanner(sigData) {
+      if (!sigData || !sigData.latest) return;
+      const l = sigData.latest;
+      const banner = document.getElementById("signalAlertBanner");
+      banner.style.display = "flex";
+      let cls = "neutral", badgeTxt = "中性震荡";
+      if (l.signal === "BUY_HIGH_PROB") { cls = "buy"; badgeTxt = "高胜率买入提醒"; }
+      else if (l.signal === "SELL_TOP_WARN") { cls = "sell"; badgeTxt = "见顶卖出提醒"; }
+      else if (l.signal === "WATCH_BUY") { cls = "watch"; badgeTxt = "低位蓄势观察"; }
+      else if (l.signal === "WATCH_SELL") { cls = "watch"; badgeTxt = "高位减持警示"; }
+      banner.className = `signal-banner ${cls}`;
+      document.getElementById("sigBannerTitle").innerHTML =
+        `<span class="sig-badge ${cls}">${badgeTxt}</span>${l.headline} <span style="font-weight:400;font-size:11px;opacity:0.8;">（截至 ${l.date}）</span>`;
+      document.getElementById("sigBannerDesc").textContent = l.action_tip;
+      document.getElementById("sigBannerSc").textContent = l.sc_tip;
+    }
+
+    function renderSignalSection(sigData) {
+      if (!sigData || !sigData.latest) return;
+      const l = sigData.latest;
+      const s = sigData.series;
+      const th = sigData.thresholds;
+      const flowCls = (v) => (v > 0 ? "c-pos" : v < 0 ? "c-neg" : "");
+
+      document.getElementById("sigKpiRow").innerHTML = `
+        <div class="kpi-card">
+          <div class="kpi-title">当前总控信号 (${l.date})</div>
+          <div class="kpi-row"><span class="kpi-label">国家队双因子判定</span><span class="kpi-val ${l.signal === 'BUY_HIGH_PROB' ? 'c-down' : l.signal === 'SELL_TOP_WARN' ? 'c-up' : ''}">${l.signal === 'BUY_HIGH_PROB' ? '🟢 高胜率买入区' : l.signal === 'SELL_TOP_WARN' ? '🔴 高位见顶预警' : l.signal === 'WATCH_BUY' ? '🟡 低位蓄势' : l.signal === 'WATCH_SELL' ? '🟠 高位减持警示' : '⚪ 中性震荡'}</span></div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-title">因子1：汇金十大宽基20日净申赎</div>
+          <div class="kpi-row"><span class="kpi-label">买入 ≥+${th.buy_flow_20d}亿 / 卖出 ≤${th.sell_flow_20d}亿</span><span class="kpi-val ${flowCls(l.nt_flow_20d)}">${fmtNum(l.nt_flow_20d, 1, true)} 亿元</span></div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-title">因子2：250日价格分位</div>
+          <div class="kpi-row"><span class="kpi-label">沪深300 / 创业板指 / 科创50</span><span class="kpi-val sm">${fmtNum(l.hs300_pct_250, 1)}% / ${fmtNum(l.cyb_pct_250, 1)}% / ${fmtNum(l.kc50_pct_250, 1)}%</span></div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-title">双创主力资金动量</div>
+          <div class="kpi-row"><span class="kpi-label">近20日 / 近60日净申赎</span><span class="kpi-val sm ${flowCls(l.sc_flow_20d)}">${fmtNum(l.sc_flow_20d, 1, true)}亿 / ${fmtNum(l.sc_flow_60d, 1, true)}亿</span></div>
+        </div>
+      `;
+
+      const idxKey = state.sigIdxKey || "hs300";
+      const idxLabelMap = { hs300: "沪深300", cyb: "创业板指", kc50: "科创50" };
+      const idxLabel = idxLabelMap[idxKey] || "沪深300";
+      document.getElementById("sigMapTitle").textContent = `一、${idxLabel} 走势与历史国家队买卖提醒点位验证`;
+      document.getElementById("sigMapSub").textContent = `历史触发：买入提醒 ${sigData.buy_marks.length} 次 ｜ 卖出提醒 ${sigData.sell_marks.length} 次`;
+
+      // 图 1：指数 + 历史买卖点标记
+      getChart("chartSigIndexMap").setOption({
+        tooltip: { trigger: "axis" },
+        legend: { top: 0, left: 0, textStyle: { fontSize: 11 } },
+        grid: { left: 56, right: 24, top: 34, bottom: 52 },
+        dataZoom: [
+          { type: "inside", start: 0, end: 100 },
+          { type: "slider", height: 18, bottom: 6, start: 0, end: 100 },
+        ],
+        xAxis: { type: "category", data: s.dates, ...axisStyle, splitLine: { show: false } },
+        yAxis: { type: "value", scale: true, ...axisStyle },
+        series: [
+          {
+            name: idxLabel,
+            type: "line",
+            data: s[idxKey],
+            showSymbol: false,
+            lineStyle: { width: 2, color: "#1e293b" },
+          },
+          {
+            name: "高胜率买入提醒",
+            type: "scatter",
+            symbol: "triangle",
+            symbolSize: 11,
+            itemStyle: { color: "#16a34a" },
+            data: sigData.buy_marks.map(m => [m.date, m[idxKey]]),
+          },
+          {
+            name: "高位见顶卖出提醒",
+            type: "scatter",
+            symbol: "triangle",
+            symbolRotate: 180,
+            symbolSize: 11,
+            itemStyle: { color: "#dc2626" },
+            data: sigData.sell_marks.map(m => [m.date, m[idxKey]]),
+          },
+        ],
+      }, true);
+
+      // 图 2：触发因子1 - 国家队20日净申赎趋势
+      getChart("chartSigFlowTrend").setOption({
+        tooltip: { trigger: "axis" },
+        legend: { top: 0, left: 0, textStyle: { fontSize: 11 } },
+        grid: { left: 58, right: 56, top: 34, bottom: 52 },
+        dataZoom: [
+          { type: "inside", start: 0, end: 100 },
+          { type: "slider", height: 18, bottom: 6, start: 0, end: 100 },
+        ],
+        xAxis: { type: "category", data: s.dates, ...axisStyle, splitLine: { show: false } },
+        yAxis: [
+          { type: "value", name: "汇金十大宽基(亿)", nameTextStyle: { fontSize: 10, color: "#2563eb" }, ...axisStyle },
+          { type: "value", name: "双创主力(亿)", nameTextStyle: { fontSize: 10, color: "#0d9488" }, ...axisStyle, splitLine: { show: false } },
+        ],
+        series: [
+          {
+            name: "汇金十大宽基20日净申赎(亿元)",
+            type: "line",
+            yAxisIndex: 0,
+            data: s.nt_flow_20d,
+            showSymbol: false,
+            lineStyle: { width: 2.2, color: "#2563eb" },
+            areaStyle: { color: "rgba(37, 99, 235, 0.10)" },
+            markLine: {
+              silent: true,
+              symbol: "none",
+              data: [
+                { yAxis: th.buy_flow_20d, lineStyle: { type: "dashed", color: "#16a34a", width: 1.5 }, label: { formatter: "+850亿 买入线", color: "#16a34a" } },
+                { yAxis: th.sell_flow_20d, lineStyle: { type: "dashed", color: "#dc2626", width: 1.5 }, label: { formatter: "-750亿 卖出线", color: "#dc2626" } },
+                { yAxis: 0, lineStyle: { type: "dotted", color: "#94a3b8" } },
+              ],
+            },
+          },
+          {
+            name: "双创主力20日净申赎(右轴)",
+            type: "line",
+            yAxisIndex: 1,
+            data: s.sc_flow_20d,
+            showSymbol: false,
+            lineStyle: { width: 1.5, type: "dashed", color: "#0d9488" },
+          },
+        ],
+      }, true);
+
+      // 图 3：触发因子2 - 250日价格分位趋势
+      getChart("chartSigPctTrend").setOption({
+        tooltip: { trigger: "axis", valueFormatter: v => v != null ? `${v}%` : "--" },
+        legend: { top: 0, left: 0, textStyle: { fontSize: 11 } },
+        grid: { left: 52, right: 24, top: 34, bottom: 52 },
+        dataZoom: [
+          { type: "inside", start: 0, end: 100 },
+          { type: "slider", height: 18, bottom: 6, start: 0, end: 100 },
+        ],
+        xAxis: { type: "category", data: s.dates, ...axisStyle, splitLine: { show: false } },
+        yAxis: { type: "value", min: 0, max: 100, ...axisStyle, axisLabel: { color: "#64748b", fontSize: 10, formatter: "{value}%" } },
+        series: [
+          {
+            name: "沪深300 250日分位(%)",
+            type: "line",
+            data: s.hs300_pct_250,
+            showSymbol: false,
+            lineStyle: { width: 2.0, color: "#1d4ed8" },
+            markLine: {
+              silent: true,
+              symbol: "none",
+              data: [
+                { yAxis: th.buy_pct_250, lineStyle: { type: "dashed", color: "#16a34a", width: 1.5 }, label: { formatter: "30% 低位安全线", color: "#16a34a" } },
+                { yAxis: th.sell_pct_250, lineStyle: { type: "dashed", color: "#dc2626", width: 1.5 }, label: { formatter: "75% 高位警戒线", color: "#dc2626" } },
+              ],
+            },
+          },
+          {
+            name: "创业板指 250日分位(%)",
+            type: "line",
+            data: s.cyb_pct_250,
+            showSymbol: false,
+            lineStyle: { width: 1.8, color: "#ea580c" },
+          },
+          {
+            name: "科创50 250日分位(%)",
+            type: "line",
+            data: s.kc50_pct_250,
+            showSymbol: false,
+            lineStyle: { width: 1.4, type: "dashed", color: "#0d9488" },
+          },
+        ],
+      }, true);
     }
 
     function renderPresetsActive() {
@@ -1407,15 +1699,27 @@
     }
 
     // ── 事件绑定 ──────────────────────────────────────────────────────────
+    function switchTab(activeTab) {
+      document.querySelectorAll(".nav-tab").forEach(t => t.classList.toggle("active", t.dataset.tab === activeTab));
+      document.getElementById("viewOverview").style.display = activeTab === "overview" ? "block" : "none";
+      document.getElementById("viewFlowSpecial").style.display = activeTab === "flowSpecial" ? "block" : "none";
+      document.getElementById("viewSignals").style.display = activeTab === "signals" ? "block" : "none";
+      document.getElementById("viewDetails").style.display = activeTab === "details" ? "block" : "none";
+      setTimeout(() => Object.values(state.charts).forEach(ch => ch.resize()), 30);
+    }
+
     document.querySelectorAll(".nav-tab").forEach(tab => {
-      tab.addEventListener("click", () => {
-        document.querySelectorAll(".nav-tab").forEach(t => t.classList.remove("active"));
-        tab.classList.add("active");
-        const activeTab = tab.dataset.tab;
-        document.getElementById("viewOverview").style.display = activeTab === "overview" ? "block" : "none";
-        document.getElementById("viewFlowSpecial").style.display = activeTab === "flowSpecial" ? "block" : "none";
-        document.getElementById("viewDetails").style.display = activeTab === "details" ? "block" : "none";
-        setTimeout(() => Object.values(state.charts).forEach(ch => ch.resize()), 30);
+      tab.addEventListener("click", () => switchTab(tab.dataset.tab));
+    });
+
+    document.getElementById("btnJumpSignals").addEventListener("click", () => switchTab("signals"));
+
+    document.querySelectorAll("#sigIdxSeg .seg-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("#sigIdxSeg .seg-btn").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        state.sigIdxKey = btn.dataset.idx;
+        if (state.signalData) renderSignalSection(state.signalData);
       });
     });
 

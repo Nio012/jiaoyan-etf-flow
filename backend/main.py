@@ -12,7 +12,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import BaseModel
 
-from .analytics import analyze_etf_flow, get_catalog
+from .analytics import analyze_etf_flow, compute_timing_signals, get_catalog
 from .connectors import run_full_sync
 from .db import init_db
 
@@ -50,6 +50,17 @@ def serve_index() -> FileResponse:
 @app.get("/api/catalog")
 def api_catalog() -> dict[str, Any]:
     return get_catalog()
+
+
+@app.get("/api/signals")
+def api_signals(
+    start_date: str | None = Query(None),
+    end_date: str | None = Query(None),
+) -> dict[str, Any]:
+    try:
+        return compute_timing_signals(start_date=start_date, end_date=end_date)
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"信号计算异常: {e}")
 
 
 @app.post("/api/analyze")
