@@ -477,7 +477,10 @@
     <main class="main">
       <div class="meta-strip">
         <div id="metaSummary">统计区间：<strong>-</strong></div>
-        <div id="metaBenchmark">基准对比：<strong>沪深300</strong> | 窗口：<strong>过去 20 日净申赎 → 未来 20 日收益</strong></div>
+        <div style="display:flex;align-items:center;gap:10px;">
+          <span id="metaBenchmark">基准对比：<strong>沪深300</strong> | 窗口：<strong>过去 20 日净申赎 → 未来 20 日收益</strong></span>
+          <button class="btn btn-sm" id="btnResetZoom" title="还原第一页图表缩放至当前所选完整区间">重置图表缩放</button>
+        </div>
       </div>
       <div class="signal-banner neutral" id="signalAlertBanner" style="display:none;">
         <div style="flex:1;min-width:0;">
@@ -790,9 +793,9 @@
       </div>
       <div class="modal-body">
         <p><strong>1. 数据来源</strong></p>
-        <p>• <strong>沪市 ETF 每日份额</strong>：上交所官方每日 ETF 规模统计接口（<code>query.sse.com.cn</code>），官方精确日频。</p>
-        <p>• <strong>深市 ETF 份额</strong>：若在研究系统 <code>.env</code> 中配置 <code>TUSHARE_TOKEN</code>，自动补全深市历史日频；未配置时通过深交所官网每日增量累积，系统会在界面透明提示，绝不伪造历史日频。</p>
-        <p>• <strong>每日单位净值</strong>：东方财富/天天基金官方历史净值接口；<strong>基准指数</strong>：新浪财经历史日线。</p>
+        <p>• <strong>沪市 ETF 每日份额</strong>：上交所官方每日 ETF 规模统计接口（<code>query.sse.com.cn</code>），近 3 年官方精确日频。</p>
+        <p>• <strong>深市核心 ETF 每日份额</strong>：创业板（<code>159915 / 159949 / 159952</code>）、双创50（<code>159781</code>）、嘉实沪深300（<code>159919</code>）、华夏中证1000（<code>159845</code>）已通过<strong>同花顺基金指标接口</strong>补齐近 3 年精确日频份额，后续每日盘后由深交所官网自动增量累积（配置 <code>TUSHARE_TOKEN</code> 可自动扩展更多深市标的）。</p>
+        <p>• <strong>每日单位净值</strong>：东方财富/天天基金官方历史净值接口；<strong>基准指数</strong>：新浪财经历史日线（沪深300 / 创业板指 / 科创50 / 中证500 / 中证1000 / 上证指数）。</p>
         <p style="margin-top:8px;"><strong>2. 核心计算公式</strong></p>
         <p>• <code>每日净申赎(亿元) = (当日份额 - 前日份额) × 当日单位净值</code></p>
         <p>• <code>每日净值涨跌贡献(亿元) = 当日规模 - 前日规模 - 当日净申赎</code>（严格满足会计恒等式）</p>
@@ -1448,7 +1451,11 @@
       return state.charts[id];
     }
 
-    const baseGrid = { left: 48, right: 12, top: 28, bottom: 24 };
+    const baseGrid = { left: 48, right: 12, top: 28, bottom: 34 };
+    const overviewZoom = [
+      { type: "inside", xAxisIndex: 0, filterMode: "none" },
+      { type: "slider", xAxisIndex: 0, height: 12, bottom: 4, showDetail: false, brushSelect: false, borderColor: "#e2e8f0", fillerColor: "rgba(37,99,235,0.14)" },
+    ];
     const axisStyle = {
       axisLine: { lineStyle: { color: "#e2e8f0" } },
       axisLabel: { color: "#64748b", fontSize: 10 },
@@ -1470,6 +1477,7 @@
         tooltip: { trigger: "axis", valueFormatter: v => v != null ? `${v} 亿元` : "--" },
         legend: { top: 0, left: 0, textStyle: { fontSize: 10 }, itemWidth: 12, itemHeight: 6 },
         grid: baseGrid,
+        dataZoom: overviewZoom,
         xAxis: { type: "category", data: c.dates, ...axisStyle, splitLine: { show: false } },
         yAxis: { type: "value", ...axisStyle },
         series: [{
@@ -1487,6 +1495,7 @@
         tooltip: { trigger: "axis", valueFormatter: v => v != null ? `${v} 亿份` : "--" },
         legend: { top: 0, left: 0, textStyle: { fontSize: 10 }, itemWidth: 12, itemHeight: 6 },
         grid: baseGrid,
+        dataZoom: overviewZoom,
         xAxis: { type: "category", data: c.dates, ...axisStyle, splitLine: { show: false } },
         yAxis: { type: "value", scale: true, ...axisStyle },
         series: [
@@ -1513,6 +1522,7 @@
         tooltip: { trigger: "axis", valueFormatter: v => v != null ? `${v} 亿元` : "--" },
         legend: { top: 0, left: 0, textStyle: { fontSize: 10 }, itemWidth: 12, itemHeight: 6 },
         grid: baseGrid,
+        dataZoom: overviewZoom,
         xAxis: { type: "category", data: c.dates, ...axisStyle, splitLine: { show: false } },
         yAxis: { type: "value", scale: true, ...axisStyle },
         series: [
@@ -1537,6 +1547,7 @@
       getChart("chartDailyFlow").setOption({
         tooltip: { trigger: "axis", valueFormatter: v => v != null ? `${v} 亿元` : "--" },
         grid: baseGrid,
+        dataZoom: overviewZoom,
         xAxis: { type: "category", data: c.dates, ...axisStyle, splitLine: { show: false } },
         yAxis: { type: "value", ...axisStyle },
         series: [{
@@ -1554,6 +1565,7 @@
         tooltip: { trigger: "axis", valueFormatter: v => v != null ? `${v}%` : "--" },
         legend: { top: 0, left: 0, textStyle: { fontSize: 10 }, itemWidth: 10, itemHeight: 6 },
         grid: baseGrid,
+        dataZoom: overviewZoom,
         xAxis: { type: "category", data: c.dates, ...axisStyle, splitLine: { show: false } },
         yAxis: { type: "value", ...axisStyle, axisLabel: { color: "#64748b", fontSize: 10, formatter: "{value}%" } },
         series: [
@@ -1568,6 +1580,7 @@
         tooltip: { trigger: "axis", valueFormatter: v => v != null ? `${v}%` : "--" },
         legend: { top: 0, left: 0, textStyle: { fontSize: 10 }, itemWidth: 10, itemHeight: 6 },
         grid: baseGrid,
+        dataZoom: overviewZoom,
         xAxis: { type: "category", data: c.dates, ...axisStyle, splitLine: { show: false } },
         yAxis: { type: "value", ...axisStyle, axisLabel: { color: "#64748b", fontSize: 10, formatter: "{value}%" } },
         series: [
@@ -1589,6 +1602,7 @@
         tooltip: { trigger: "axis" },
         legend: { top: 0, left: 0, textStyle: { fontSize: 10 }, itemWidth: 10, itemHeight: 6 },
         grid: baseGrid,
+        dataZoom: overviewZoom,
         xAxis: { type: "category", data: c.dates, ...axisStyle, splitLine: { show: false } },
         yAxis: { type: "value", min: -1, max: 1, ...axisStyle },
         series: [{
@@ -1605,6 +1619,12 @@
           },
         }],
       }, true);
+
+      // 7 张时间序列图建立联动缩放与十字光标联动
+      ["chartCumFlow", "chartShares", "chartAum", "chartDailyFlow", "chartTwrMwr", "chartExcess", "chartRollCorr"].forEach(id => {
+        getChart(id).group = "overviewGroup";
+      });
+      echarts.connect("overviewGroup");
 
       // 8. 散点图 + OLS 回归线
       const scatterSeries = [{
@@ -1713,6 +1733,14 @@
     });
 
     document.getElementById("btnJumpSignals").addEventListener("click", () => switchTab("signals"));
+
+    document.getElementById("btnResetZoom").addEventListener("click", () => {
+      ["chartCumFlow", "chartShares", "chartAum", "chartDailyFlow", "chartTwrMwr", "chartExcess", "chartRollCorr"].forEach(id => {
+        if (state.charts[id]) {
+          state.charts[id].dispatchAction({ type: "dataZoom", start: 0, end: 100 });
+        }
+      });
+    });
 
     document.querySelectorAll("#sigIdxSeg .seg-btn").forEach(btn => {
       btn.addEventListener("click", () => {
