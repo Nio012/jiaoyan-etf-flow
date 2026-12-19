@@ -925,6 +925,49 @@
       document.getElementById("sigBannerSc").textContent = l.sc_tip;
     }
 
+    function calcAlignedDualAxis(arrL, arrR, extraL = [], extraR = [], splitNum = 6) {
+      const niceStep = (raw) => {
+        if (!isFinite(raw) || raw <= 0) return 1;
+        const exp = Math.pow(10, Math.floor(Math.log10(raw)));
+        const frac = raw / exp;
+        const candidates = [1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10];
+        for (const c of candidates) {
+          if (frac <= c) return c * exp;
+        }
+        return 10 * exp;
+      };
+      const bounds = (arr, extra) => {
+        const vals = [...arr, ...extra].filter(v => v != null && isFinite(v));
+        let lo = 0, hi = 0;
+        for (const v of vals) {
+          if (v < lo) lo = v;
+          if (v > hi) hi = v;
+        }
+        if (lo === 0 && hi === 0) { lo = -10; hi = 10; }
+        return { lo: lo * 1.08, hi: hi * 1.08 };
+      };
+      const bL = bounds(arrL, extraL);
+      const bR = bounds(arrR, extraR);
+      const spanL = Math.max(bL.hi - bL.lo, 1e-6);
+      const spanR = Math.max(bR.hi - bR.lo, 1e-6);
+
+      let best = null;
+      for (let up = 1; up < splitNum; up++) {
+        const dn = splitNum - up;
+        const stepL = niceStep(Math.max(bL.hi / up, Math.abs(bL.lo) / dn));
+        const stepR = niceStep(Math.max(bR.hi / up, Math.abs(bR.lo) / dn));
+        const score = (stepL * splitNum) / spanL + (stepR * splitNum) / spanR;
+        if (!best || score < best.score) {
+          best = {
+            score,
+            left: { min: -stepL * dn, max: stepL * up, interval: stepL },
+            right: { min: -stepR * dn, max: stepR * up, interval: stepR },
+          };
+        }
+      }
+      return best;
+    }
+
     function renderSignalSection(sigData) {
       if (!sigData || !sigData.latest) return;
       const l = sigData.latest;
@@ -996,23 +1039,34 @@
         ],
       }, true);
 
-      // 图 2：触发因子1 - 国家队20日净申赎趋势
+      // 图 2：触发因子1 - 国家队20日净申赎趋势（左右零轴对齐 + 防止表头与阈值标签重叠）
+      const sigFlowAxis = calcAlignedDualAxis(s.nt_flow_20d, s.sc_flow_20d, [th.buy_flow_20d, th.sell_flow_20d], [], 6);
       getChart("chartSigFlowTrend").setOption({
         tooltip: { trigger: "axis" },
         legend: { top: 0, left: 0, textStyle: { fontSize: 11 } },
-        grid: { left: 58, right: 56, top: 34, bottom: 52 },
+        grid: { left: 64, right: 60, top: 54, bottom: 52 },
         dataZoom: [
           { type: "inside", start: 0, end: 100 },
           { type: "slider", height: 18, bottom: 6, start: 0, end: 100 },
         ],
         xAxis: { type: "category", data: s.dates, ...axisStyle, splitLine: { show: false } },
         yAxis: [
-          { type: "value", name: "汇金十大宽基(亿)", nameTextStyle: { fontSize: 10, color: "#2563eb" }, ...axisStyle },
-          { type: "value", name: "双创主力(亿)", nameTextStyle: { fontSize: 10, color: "#0d9488" }, ...axisStyle, splitLine: { show: false } },
+          {
+            type: "value", name: "汇金十大宽基(亿)", nameGap: 10,
+            nameTextStyle: { fontSize: 10, color: "#2563eb", align: "left" },
+            min: sigFlowAxis.left.min, max: sigFlowAxis.left.max, interval: sigFlowAxis.left.interval,
+            ...axisStyle,
+          },
+          {
+            type: "value", name: "双创主力(亿)", nameGap: 10,
+            nameTextStyle: { fontSize: 10, color: "#0d9488", align: "right" },
+            min: sigFlowAxis.right.min, max: sigFlowAxis.right.max, interval: sigFlowAxis.right.interval,
+            ...axisStyle, splitLine: { show: false },
+          },
         ],
         series: [
           {
-            name: "汇金十大宽基20日净申赎(亿元)",
+            name: "汇金十大宽基20日净申赎(左轴/亿)",
             type: "line",
             yAxisIndex: 0,
             data: s.nt_flow_20d,
@@ -1023,19 +1077,35 @@
               silent: true,
               symbol: "none",
               data: [
-                { yAxis: th.buy_flow_20d, lineStyle: { type: "dashed", color: "#16a34a", width: 1.5 }, label: { formatter: "+850亿 买入线", color: "#16a34a" } },
-                { yAxis: th.sell_flow_20d, lineStyle: { type: "dashed", color: "#dc2626", width: 1.5 }, label: { formatter: "-750亿 卖出线", color: "#dc2626" } },
-                { yAxis: 0, lineStyle: { type: "dotted", color: "#94a3b8" } },
+                {
+                  yAxis: th.buy_flow_20d,
+                  lineStyle: { type: "dashed", color: "#16a34a", width: 1.5 },
+                  label: {
+                    position: "insideStartTop", formatter: "左轴 +850亿 买入线",
+                    color: "#15803d", fontSize: 10, fontWeight: 600,
+                    backgroundColor: "rgba(255,255,255,0.88)", padding: [2, 5], borderRadius: 3,
+                  },
+                },
+                {
+                  yAxis: th.sell_flow_20d,
+                  lineStyle: { type: "dashed", color: "#dc2626", width: 1.5 },
+                  label: {
+                    position: "insideStartBottom", formatter: "左轴 -750亿 卖出线",
+                    color: "#b91c1c", fontSize: 10, fontWeight: 600,
+                    backgroundColor: "rgba(255,255,255,0.88)", padding: [2, 5], borderRadius: 3,
+                  },
+                },
+                { yAxis: 0, lineStyle: { type: "solid", color: "#94a3b8", width: 1 }, label: { show: false } },
               ],
             },
           },
           {
-            name: "双创主力20日净申赎(右轴)",
+            name: "双创主力20日净申赎(右轴/亿)",
             type: "line",
             yAxisIndex: 1,
             data: s.sc_flow_20d,
             showSymbol: false,
-            lineStyle: { width: 1.5, type: "dashed", color: "#0d9488" },
+            lineStyle: { width: 1.6, type: "dashed", color: "#0d9488" },
           },
         ],
       }, true);
@@ -1044,7 +1114,7 @@
       getChart("chartSigPctTrend").setOption({
         tooltip: { trigger: "axis", valueFormatter: v => v != null ? `${v}%` : "--" },
         legend: { top: 0, left: 0, textStyle: { fontSize: 11 } },
-        grid: { left: 52, right: 24, top: 34, bottom: 52 },
+        grid: { left: 48, right: 20, top: 40, bottom: 52 },
         dataZoom: [
           { type: "inside", start: 0, end: 100 },
           { type: "slider", height: 18, bottom: 6, start: 0, end: 100 },
@@ -1062,8 +1132,24 @@
               silent: true,
               symbol: "none",
               data: [
-                { yAxis: th.buy_pct_250, lineStyle: { type: "dashed", color: "#16a34a", width: 1.5 }, label: { formatter: "30% 低位安全线", color: "#16a34a" } },
-                { yAxis: th.sell_pct_250, lineStyle: { type: "dashed", color: "#dc2626", width: 1.5 }, label: { formatter: "75% 高位警戒线", color: "#dc2626" } },
+                {
+                  yAxis: th.buy_pct_250,
+                  lineStyle: { type: "dashed", color: "#16a34a", width: 1.5 },
+                  label: {
+                    position: "insideStartBottom", formatter: "30% 低位安全线",
+                    color: "#15803d", fontSize: 10, fontWeight: 600,
+                    backgroundColor: "rgba(255,255,255,0.88)", padding: [2, 5], borderRadius: 3,
+                  },
+                },
+                {
+                  yAxis: th.sell_pct_250,
+                  lineStyle: { type: "dashed", color: "#dc2626", width: 1.5 },
+                  label: {
+                    position: "insideStartTop", formatter: "75% 高位警戒线",
+                    color: "#b91c1c", fontSize: 10, fontWeight: 600,
+                    backgroundColor: "rgba(255,255,255,0.88)", padding: [2, 5], borderRadius: 3,
+                  },
+                },
               ],
             },
           },
@@ -1356,19 +1442,30 @@
         </div>
       `;
 
-      // 图 1：自选区间累计净申赎曲线（带 dataZoom）
+      // 图 1：自选区间累计净申赎曲线（带 dataZoom + 双轴零线对齐）
+      const spCumAxis = calcAlignedDualAxis(c.cum_net_flow, c.daily_net_flow, [], [], 6);
       getChart("chartSpCumFlow").setOption({
         tooltip: { trigger: "axis" },
         legend: { top: 0, left: 0, textStyle: { fontSize: 11 } },
-        grid: { left: 56, right: 56, top: 34, bottom: 52 },
+        grid: { left: 64, right: 62, top: 54, bottom: 52 },
         dataZoom: [
           { type: "inside", start: 0, end: 100 },
           { type: "slider", height: 18, bottom: 6, start: 0, end: 100 },
         ],
         xAxis: { type: "category", data: c.dates, ...axisStyle, splitLine: { show: false } },
         yAxis: [
-          { type: "value", name: "累计净申赎(亿元)", nameTextStyle: { fontSize: 10, color: "#64748b" }, ...axisStyle },
-          { type: "value", name: "当日净申赎(亿元)", nameTextStyle: { fontSize: 10, color: "#94a3b8" }, ...axisStyle, splitLine: { show: false } },
+          {
+            type: "value", name: "累计净申赎(亿元)", nameGap: 10,
+            nameTextStyle: { fontSize: 10, color: "#64748b", align: "left" },
+            min: spCumAxis.left.min, max: spCumAxis.left.max, interval: spCumAxis.left.interval,
+            ...axisStyle,
+          },
+          {
+            type: "value", name: "当日净申赎(亿元)", nameGap: 10,
+            nameTextStyle: { fontSize: 10, color: "#94a3b8", align: "right" },
+            min: spCumAxis.right.min, max: spCumAxis.right.max, interval: spCumAxis.right.interval,
+            ...axisStyle, splitLine: { show: false },
+          },
         ],
         series: [
           {
@@ -1385,7 +1482,7 @@
                 { offset: 1, color: "rgba(37, 99, 235, 0.02)" },
               ]),
             },
-            markLine: { silent: true, symbol: "none", lineStyle: { type: "dashed", color: "#94a3b8" }, data: [{ yAxis: 0 }] },
+            markLine: { silent: true, symbol: "none", lineStyle: { type: "dashed", color: "#94a3b8" }, label: { show: false }, data: [{ yAxis: 0 }] },
           },
           {
             name: "每日净申赎(右轴)",
@@ -1400,25 +1497,33 @@
         ],
       }, true);
 
-      // 图 2：过去 N 日累计净申赎 vs 对应指数收益率（双轴同图曲线）
+      // 图 2：过去 N 日累计净申赎 vs 对应指数收益率（双轴同图曲线 + 零轴对齐）
       const bmSeriesData = state.spRetMode === "cum" ? c.bm_pct : c.bm_rolling_n_ret;
       const bmSeriesName = state.spRetMode === "cum" ? `${bmName} 累计收益(%)` : `${bmName} ${p.flow_window}日滚动收益(%)`;
       const etfSeriesData = state.spRetMode === "cum" ? c.twr_pct : c.twr_rolling_n_ret;
       const etfSeriesName = state.spRetMode === "cum" ? `所选ETF组合累计收益(%)` : `所选ETF组合${p.flow_window}日收益(%)`;
+      const spRollAxis = calcAlignedDualAxis(c.rolling_n_flow, [...bmSeriesData, ...etfSeriesData], [], [], 6);
 
       getChart("chartSpRollingVsIdx").setOption({
         tooltip: { trigger: "axis" },
         legend: { top: 0, left: 0, textStyle: { fontSize: 11 } },
-        grid: { left: 56, right: 56, top: 34, bottom: 52 },
+        grid: { left: 64, right: 58, top: 54, bottom: 52 },
         dataZoom: [
           { type: "inside", start: 0, end: 100 },
           { type: "slider", height: 18, bottom: 6, start: 0, end: 100 },
         ],
         xAxis: { type: "category", data: c.dates, ...axisStyle, splitLine: { show: false } },
         yAxis: [
-          { type: "value", name: `${p.flow_window}日累计净申赎(亿)`, nameTextStyle: { fontSize: 10, color: "#2563eb" }, ...axisStyle },
           {
-            type: "value", name: "收益率(%)", nameTextStyle: { fontSize: 10, color: "#dc2626" },
+            type: "value", name: `${p.flow_window}日累计净申赎(亿)`, nameGap: 10,
+            nameTextStyle: { fontSize: 10, color: "#2563eb", align: "left" },
+            min: spRollAxis.left.min, max: spRollAxis.left.max, interval: spRollAxis.left.interval,
+            ...axisStyle,
+          },
+          {
+            type: "value", name: "收益率(%)", nameGap: 10,
+            nameTextStyle: { fontSize: 10, color: "#dc2626", align: "right" },
+            min: spRollAxis.right.min, max: spRollAxis.right.max, interval: spRollAxis.right.interval,
             ...axisStyle, splitLine: { show: false },
             axisLabel: { color: "#64748b", fontSize: 10, formatter: "{value}%" },
           },
@@ -1432,7 +1537,7 @@
             showSymbol: false,
             lineStyle: { width: 2.2, color: "#2563eb" },
             areaStyle: { color: "rgba(37, 99, 235, 0.12)" },
-            markLine: { silent: true, symbol: "none", lineStyle: { type: "dashed", color: "#94a3b8" }, data: [{ yAxis: 0 }] },
+            markLine: { silent: true, symbol: "none", lineStyle: { type: "dashed", color: "#94a3b8" }, label: { show: false }, data: [{ yAxis: 0 }] },
           },
           {
             name: bmSeriesName,
@@ -1461,7 +1566,7 @@
       return state.charts[id];
     }
 
-    const baseGrid = { left: 48, right: 12, top: 28, bottom: 34 };
+    const baseGrid = { left: 54, right: 14, top: 32, bottom: 34 };
     const overviewZoom = [
       { type: "inside", xAxisIndex: 0, filterMode: "none" },
       { type: "slider", xAxisIndex: 0, height: 12, bottom: 4, showDetail: false, brushSelect: false, borderColor: "#e2e8f0", fillerColor: "rgba(37,99,235,0.14)" },
@@ -1573,7 +1678,7 @@
       // 5. 时间加权 vs 资金加权
       getChart("chartTwrMwr").setOption({
         tooltip: { trigger: "axis", valueFormatter: v => v != null ? `${v}%` : "--" },
-        legend: { top: 0, left: 0, textStyle: { fontSize: 10 }, itemWidth: 10, itemHeight: 6 },
+        legend: { type: "scroll", top: 0, left: 0, itemGap: 8, textStyle: { fontSize: 10 }, itemWidth: 10, itemHeight: 6 },
         grid: baseGrid,
         dataZoom: overviewZoom,
         xAxis: { type: "category", data: c.dates, ...axisStyle, splitLine: { show: false } },
@@ -1588,7 +1693,7 @@
       // 6. 相对基准的超额收益
       getChart("chartExcess").setOption({
         tooltip: { trigger: "axis", valueFormatter: v => v != null ? `${v}%` : "--" },
-        legend: { top: 0, left: 0, textStyle: { fontSize: 10 }, itemWidth: 10, itemHeight: 6 },
+        legend: { type: "scroll", top: 0, left: 0, itemGap: 8, textStyle: { fontSize: 10 }, itemWidth: 10, itemHeight: 6 },
         grid: baseGrid,
         dataZoom: overviewZoom,
         xAxis: { type: "category", data: c.dates, ...axisStyle, splitLine: { show: false } },
