@@ -47,6 +47,11 @@ def serve_index() -> FileResponse:
     return FileResponse(FRONTEND_DIR / "index.html")
 
 
+@app.get("/api/health")
+def api_health() -> dict[str, Any]:
+    return {"ok": True, "service": "etf-flow-dashboard"}
+
+
 @app.get("/api/catalog")
 def api_catalog() -> dict[str, Any]:
     return get_catalog()

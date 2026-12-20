@@ -64,14 +64,23 @@
     }
     .brand-title { font-size: 14px; font-weight: 700; color: #0f172a; letter-spacing: 0.04em; }
     .brand-sub { font-size: 10px; color: #9a7b4f; letter-spacing: 0.08em; }
-    .nav-tabs { display: flex; gap: 4px; margin-left: 18px; }
+    .nav-tabs { display: flex; gap: 4px; margin-left: 12px; flex-wrap: nowrap; }
     .nav-tab {
-      padding: 5px 12px; border-radius: 5px; cursor: pointer;
+      padding: 5px 9px; border-radius: 5px; cursor: pointer;
       color: var(--muted); font-weight: 500; border: none; background: transparent;
-      font-size: 12px;
+      font-size: 12px; white-space: nowrap;
     }
     .nav-tab.active { background: var(--primary-soft); color: var(--primary); font-weight: 600; }
-    .topbar-right { display: flex; align-items: center; gap: 8px; }
+    .topbar-right { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+    .topbar-right .btn, .topbar-right .badge { white-space: nowrap; }
+    body.embed-mode .topbar {
+      height: 38px;
+      background: #f8fafc;
+      padding: 0 12px;
+    }
+    body.embed-mode .brand { display: none; }
+    body.embed-mode .nav-tabs { margin-left: 0; }
+    body.embed-mode #btnBackAdvisor { display: none; }
     .badge {
       padding: 3px 8px; border-radius: 4px; font-size: 11px;
       background: #fef3c7; color: #92400e; border: 1px solid #fde68a;
@@ -173,6 +182,48 @@
     .etf-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 128px; color: #334155; }
     .etf-code { font-size: 10px; color: #94a3b8; font-family: ui-monospace, monospace; }
     .etf-aum { font-size: 10px; color: #64748b; flex-shrink: 0; }
+    .only-btn {
+      font-size: 10px; padding: 1px 5px; border-radius: 3px;
+      border: 1px solid #cbd5e1; background: #fff; color: #2563eb;
+      cursor: pointer; flex-shrink: 0; line-height: 1.3; font-weight: 600;
+    }
+    .only-btn:hover { background: #2563eb; color: #fff; border-color: #2563eb; }
+    .sub-right, .etf-right { display: flex; align-items: center; gap: 5px; flex-shrink: 0; }
+    .scope-banner {
+      background: #ffffff;
+      border: 1px solid #bfdbfe;
+      border-left: 4px solid #2563eb;
+      border-radius: 7px;
+      padding: 8px 12px;
+      margin-bottom: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      box-shadow: 0 1px 2px rgba(37, 99, 235, 0.05);
+    }
+    .scope-main { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
+    .scope-pill {
+      display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 999px;
+      background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe;
+      font-size: 11px; font-weight: 700; white-space: nowrap;
+    }
+    .scope-title { font-size: 14px; font-weight: 700; color: #0f172a; }
+    .scope-sub { font-size: 11.5px; color: #475569; }
+    .scope-warn {
+      font-size: 11px; color: #9a3412; background: #ffedd5; border: 1px solid #fdba74;
+      padding: 3px 8px; border-radius: 5px; font-weight: 600;
+    }
+    .signal-banner.compact {
+      padding: 5px 10px;
+      margin-bottom: 8px;
+      background: #f8fafc;
+      border-color: #e2e8f0;
+      color: #475569;
+    }
+    .signal-banner.compact #sigBannerDesc,
+    .signal-banner.compact #sigBannerSc { display: none; }
     .tag-nt {
       font-size: 9px; padding: 0 3px; border-radius: 2px;
       background: #fee2e2; color: #b91c1c; font-weight: 600;
@@ -432,6 +483,7 @@
       </div>
     </div>
     <div class="topbar-right">
+      <a class="btn btn-sm" id="btnBackAdvisor" href="http://127.0.0.1:8765" style="color:#1d4ed8;border-color:#bfdbfe;background:#eff6ff;text-decoration:none;font-weight:600;">← 椒盐研究</a>
       <span class="badge" id="syncBadge">数据加载中...</span>
       <button class="btn btn-sm" id="btnSync" title="增量拉取最新交易日份额与净值">增量同步</button>
       <button class="btn btn-sm" id="btnFormula">口径说明</button>
@@ -474,6 +526,14 @@
 
     <!-- 右侧主画布 -->
     <main class="main">
+      <div class="scope-banner" id="activeScopeBanner">
+        <div class="scope-main">
+          <span class="scope-pill" id="scopePill">正在加载</span>
+          <span class="scope-title" id="scopeTitle">正在读取当前所选 ETF / 行业数据…</span>
+          <span class="scope-sub" id="scopeSub"></span>
+        </div>
+        <div class="scope-warn" id="scopeWarn" style="display:none;"></div>
+      </div>
       <div class="meta-strip">
         <div id="metaSummary">统计区间：<strong>-</strong></div>
         <div style="display:flex;align-items:center;gap:10px;">
@@ -631,7 +691,7 @@
         <div class="flow-chart-card">
           <div class="panel-head">
             <div>
-              <strong style="font-size:13px;">一、自选区间累计净申赎曲线（亿元）</strong>
+              <strong style="font-size:13px;" id="spCumTitle">一、自选区间累计净申赎曲线（亿元）</strong>
               <span style="color:#94a3b8;font-size:11px;margin-left:8px;">支持底部时间滑块拖拽缩放，叠加每日净申赎柱状参考</span>
             </div>
             <span id="spCumSub" style="font-size:11px;color:#64748b;"></span>
@@ -1204,6 +1264,7 @@
       const kw = filterText.trim().toLowerCase();
       let html = "";
 
+      container.innerHTML = "";
       Object.entries(tree).forEach(([cat, subs]) => {
         const allCatCodes = Object.values(subs).flat().filter(e => e.has_daily_history).map(e => e.code);
         const catChecked = allCatCodes.length > 0 && allCatCodes.every(c => state.selectedCodes.has(c));
@@ -1213,7 +1274,10 @@
               <input type="checkbox" class="chk-cat" data-cat="${cat}" ${catChecked ? "checked" : ""} />
               <span>${cat}</span>
             </label>
-            <span class="count-pill">${Object.values(subs).flat().length}</span>
+            <span class="sub-right">
+              <button type="button" class="only-btn btn-only-cat" data-cat="${cat}" title="清空其他，仅查看「${cat}」全部有效 ETF">只看</button>
+              <span class="count-pill">${Object.values(subs).flat().length}</span>
+            </span>
           </div>`;
 
         Object.entries(subs).forEach(([sub, list]) => {
@@ -1224,7 +1288,7 @@
 
           const subDailyCodes = list.filter(e => e.has_daily_history).map(e => e.code);
           const subChecked = subDailyCodes.length > 0 && subDailyCodes.every(c => state.selectedCodes.has(c));
-          const isOpen = kw ? true : (sub.includes("沪深300") || sub.includes("上证50") || sub.includes("科创"));
+          const isOpen = kw ? true : (sub.includes("沪深300") || sub.includes("半导体") || sub.includes("科技") || sub.includes("医药"));
 
           html += `<div class="sub-block">
             <div class="sub-header" data-toggle-sub>
@@ -1232,7 +1296,10 @@
                 <input type="checkbox" class="chk-sub" data-cat="${cat}" data-sub="${sub}" ${subChecked ? "checked" : ""} />
                 <span>${sub}</span>
               </label>
-              <span class="count-pill">${filtered.length}</span>
+              <span class="sub-right" onclick="event.stopPropagation()">
+                <button type="button" class="only-btn btn-only-sub" data-cat="${cat}" data-sub="${sub}" title="清空其他，仅查看「${sub}」行业">只看</button>
+                <span class="count-pill">${filtered.length}</span>
+              </span>
             </div>
             <div class="etf-list ${isOpen ? 'open' : ''}">`;
 
@@ -1247,7 +1314,10 @@
                 <span class="etf-name">${e.name}</span>
                 ${ntTag}${szTag}
               </span>
-              <span class="etf-aum">${aumTxt}</span>
+              <span class="etf-right">
+                <span class="etf-aum">${aumTxt}</span>
+                <button type="button" class="only-btn btn-only-etf" data-code="${e.code}" title="清空其他，单独查看 ${e.code} ${e.name}">只看</button>
+              </span>
             </label>`;
           });
           html += `</div></div>`;
@@ -1260,6 +1330,51 @@
       container.querySelectorAll("[data-toggle-sub]").forEach(el => {
         el.addEventListener("click", () => {
           el.nextElementSibling.classList.toggle("open");
+        });
+      });
+
+      container.querySelectorAll(".btn-only-etf").forEach(btn => {
+        btn.addEventListener("click", (ev) => {
+          ev.preventDefault();
+          ev.stopPropagation();
+          state.selectedCodes = new Set([btn.dataset.code]);
+          state.activePreset = "";
+          renderPresetsActive();
+          renderSelectedTags();
+          renderTree(filterText);
+          runAnalyze();
+        });
+      });
+
+      container.querySelectorAll(".btn-only-sub").forEach(btn => {
+        btn.addEventListener("click", (ev) => {
+          ev.preventDefault();
+          ev.stopPropagation();
+          const list = (tree[btn.dataset.cat] || {})[btn.dataset.sub] || [];
+          const codes = list.filter(e => e.has_daily_history).map(e => e.code);
+          if (!codes.length) return alert(`「${btn.dataset.sub}」暂无日频历史数据`);
+          state.selectedCodes = new Set(codes);
+          state.activePreset = "";
+          renderPresetsActive();
+          renderSelectedTags();
+          renderTree(filterText);
+          runAnalyze();
+        });
+      });
+
+      container.querySelectorAll(".btn-only-cat").forEach(btn => {
+        btn.addEventListener("click", (ev) => {
+          ev.preventDefault();
+          ev.stopPropagation();
+          const subs = tree[btn.dataset.cat] || {};
+          const codes = Object.values(subs).flat().filter(e => e.has_daily_history).map(e => e.code);
+          if (!codes.length) return alert(`「${btn.dataset.cat}」暂无日频历史数据`);
+          state.selectedCodes = new Set(codes);
+          state.activePreset = "";
+          renderPresetsActive();
+          renderSelectedTags();
+          renderTree(filterText);
+          runAnalyze();
         });
       });
 
@@ -1335,10 +1450,83 @@
       }
     }
 
+    function describeActiveScope(data) {
+      const etfMap = Object.fromEntries((state.catalog?.etfs || []).map(e => [e.code, e]));
+      const codes = Array.from(state.selectedCodes);
+      const items = codes.map(c => etfMap[c]).filter(Boolean);
+      const preset = (state.catalog?.presets || []).find(p => p.id === state.activePreset);
+      const subs = [...new Set(items.map(e => e.sub_category).filter(Boolean))];
+      const cats = [...new Set(items.map(e => e.category).filter(Boolean))];
+      const isNtView = !!(preset && (preset.id.includes("nt_") || preset.id.includes("hs300") || preset.id.includes("shuangchuang")))
+        || (items.length > 0 && items.every(e => e.is_nt));
+
+      let pill = "自定义组合";
+      let title = `已选 ${codes.length} 只 ETF`;
+      let shortTitle = title;
+      let sub = "";
+      let warn = "";
+
+      if (items.length === 1) {
+        const e = items[0];
+        pill = `单只 ETF · ${e.sub_category || e.category}`;
+        title = `${e.name}（${e.code}）`;
+        shortTitle = title;
+        sub = `${e.category} / ${e.sub_category} ｜ 最新规模 ${e.latest_aum ? e.latest_aum.toFixed(1) + " 亿元" : "--"}`;
+      } else if (preset) {
+        pill = "预设标的池";
+        title = `${preset.label}（${data?.kpis?.etf_count ?? codes.length} 只有效 ETF）`;
+        shortTitle = preset.label;
+        sub = preset.desc || items.slice(0, 5).map(e => e.name).join("、");
+      } else if (subs.length === 1) {
+        pill = `行业 / 板块 · ${cats[0] || "ETF"}`;
+        title = `${subs[0]}（共 ${data?.kpis?.etf_count ?? codes.length} 只 ETF）`;
+        shortTitle = subs[0];
+        sub = `成分：${items.slice(0, 6).map(e => `${e.name}(${e.code})`).join("、")}${items.length > 6 ? " 等" : ""}`;
+      } else if (cats.length === 1) {
+        pill = `全分类 · ${cats[0]}`;
+        title = `${cats[0]}汇总（共 ${data?.kpis?.etf_count ?? codes.length} 只 ETF）`;
+        shortTitle = `${cats[0]}汇总`;
+        sub = `覆盖板块：${subs.slice(0, 6).join("、")}${subs.length > 6 ? ` 等 ${subs.length} 个板块` : ""}`;
+      } else {
+        pill = `多板块叠加组合 · ${codes.length} 只`;
+        title = `${subs.slice(0, 3).join(" + ")}${subs.length > 3 ? ` 等 ${subs.length} 个板块` : ""}`;
+        shortTitle = title;
+        sub = `含 ${items.slice(0, 5).map(e => e.name).join("、")}${items.length > 5 ? " 等" : ""}`;
+      }
+
+      // 检测是否把“万亿国家队宽基”和“小规模行业 ETF”混在一起，导致行业趋势被稀释
+      const ntAum = items.filter(e => e.is_nt).reduce((acc, e) => acc + (Number(e.latest_aum) || 0), 0);
+      const indItems = items.filter(e => e.category === "行业主题");
+      const indAum = indItems.reduce((acc, e) => acc + (Number(e.latest_aum) || 0), 0);
+      const totalAum = ntAum + indAum;
+      if (ntAum > 0 && indItems.length > 0 && totalAum > 0 && (indAum / totalAum) < 0.25) {
+        const ntShare = ((ntAum / totalAum) * 100).toFixed(0);
+        warn = `当前组合中宽基占 ${ntShare}% 权重，行业趋势会被稀释；点左侧行业/标的旁的「只看」可单独切换`;
+      }
+
+      return { pill, title, shortTitle, sub, warn, isNtView };
+    }
+
     function renderAll(data) {
       const k = data.kpis;
       const bmObj = (state.catalog?.benchmarks || []).find(b => b.code === data.params.benchmark);
       const bmName = bmObj ? bmObj.name : data.params.benchmark;
+
+      const scope = describeActiveScope(data);
+      document.getElementById("scopePill").textContent = scope.pill;
+      document.getElementById("scopeTitle").textContent = scope.title;
+      document.getElementById("scopeSub").textContent = scope.sub;
+      const scopeWarnEl = document.getElementById("scopeWarn");
+      if (scope.warn) {
+        scopeWarnEl.style.display = "inline-block";
+        scopeWarnEl.textContent = scope.warn;
+      } else {
+        scopeWarnEl.style.display = "none";
+      }
+      const sigBanner = document.getElementById("signalAlertBanner");
+      if (sigBanner) {
+        sigBanner.classList.toggle("compact", !scope.isNtView);
+      }
 
       document.getElementById("metaSummary").innerHTML =
         `统计区间：<strong>${k.start_date} ~ ${k.end_date}</strong>（共 <strong>${k.trade_days}</strong> 个交易日，有效样本 <strong>${k.etf_count}</strong> 只 ETF）`;
@@ -1415,11 +1603,14 @@
       const flowCls = (v) => (v > 0 ? "c-pos" : v < 0 ? "c-neg" : "");
       const retCls = (v) => (v > 0 ? "c-up" : v < 0 ? "c-down" : "");
 
+      const scope = describeActiveScope(data);
       document.getElementById("spStartDate").value = p.start_date;
       document.getElementById("spEndDate").value = p.end_date;
       document.getElementById("spBenchmarkSelect").value = p.benchmark;
-      document.getElementById("spCumSub").textContent = `区间 ${p.start_date} ~ ${p.end_date} | 共 ${k.trade_days} 个交易日`;
-      document.getElementById("spRollingTitle").textContent = `二、过去 ${p.flow_window} 日累计净申赎 vs ${bmName} 收益率曲线`;
+      const spCumTitle = document.getElementById("spCumTitle");
+      if (spCumTitle) spCumTitle.textContent = `一、${scope.shortTitle} · 自选区间累计净申赎曲线（亿元）`;
+      document.getElementById("spCumSub").textContent = `当前标的：${scope.shortTitle} | 区间 ${p.start_date} ~ ${p.end_date} | 共 ${k.trade_days} 个交易日`;
+      document.getElementById("spRollingTitle").textContent = `二、${scope.shortTitle} · 过去 ${p.flow_window} 日累计净申赎 vs ${bmName} 收益率曲线`;
       document.getElementById("spRollingSub").textContent =
         state.spRetMode === "cum" ? `当前口径：${bmName} 区间累计收益率(%)` : `当前口径：${bmName} 同期 ${p.flow_window} 日滚动收益率(%)`;
 
@@ -2058,6 +2249,10 @@
     window.addEventListener("resize", () => {
       Object.values(state.charts).forEach(ch => ch.resize());
     });
+
+    if (new URLSearchParams(window.location.search).get("embed") === "1") {
+      document.body.classList.add("embed-mode");
+    }
 
     loadCatalog();
   </script>
