@@ -77,6 +77,7 @@ etfs:
   # 三、主流行业与主题 ETF（全部沪市官方日频精准覆盖）
   # ═══════════════════════════════════════════════════════════════════════════
   # 半导体 / 科技 / AI
+  - {code: "513310", exchange: "SH", name: "中韩半导体ETF(华泰柏瑞)", category: "行业主题", sub_category: "半导体/芯片", nt_group: "", is_nt: false}
   - {code: "512480", exchange: "SH", name: "半导体ETF(国联安)", category: "行业主题", sub_category: "半导体/芯片", nt_group: "", is_nt: false}
   - {code: "512760", exchange: "SH", name: "芯片ETF(国泰)", category: "行业主题", sub_category: "半导体/芯片", nt_group: "", is_nt: false}
   - {code: "515000", exchange: "SH", name: "科技ETF(华宝)", category: "行业主题", sub_category: "科技/AI", nt_group: "", is_nt: false}

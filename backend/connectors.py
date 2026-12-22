@@ -77,7 +77,27 @@ def sync_universe_meta() -> list[dict[str, Any]]:
     return rows
 
 
-def fetch_benchmark_indices(start_date: str, end_date: str) -> list[str]:
+def expected_latest_trade_date(now: datetime | None = None) -> str:
+    """估算当前时刻期望的最新已收盘交易日（周一至周五 15:00 后为当日，盘中及周末回退至上一工作日）。"""
+    cur = now or datetime.now()
+    wd = cur.weekday()  # 0=周一 ... 4=周五, 5=周六, 6=周日
+    if wd == 5:
+        target = cur - timedelta(days=1)
+    elif wd == 6:
+        target = cur - timedelta(days=2)
+    elif cur.hour >= 15:
+        target = cur
+    else:
+        target = cur - timedelta(days=3 if wd == 0 else 1)
+    return target.strftime("%Y-%m-%d")
+
+
+def fetch_benchmark_indices(
+    start_date: str,
+    end_date: str,
+    force_check: bool = False,
+    now: datetime | None = None,
+) -> list[str]:
     """增量拉取基准指数历史日线（已入库数据不重复写入），返回以沪深300为准的交易日历。"""
     _clear_proxies_env()
     import akshare as ak
@@ -92,15 +112,12 @@ def fetch_benchmark_indices(start_date: str, end_date: str) -> list[str]:
             ).fetchall()
         }
 
-    # 如果最近一个工作日已经在库里且覆盖 start_date，跳过网络请求
-    today_str = datetime.now().strftime("%Y-%m-%d")
+    # 目标最新收盘交易日：工作日 15:00 后即为今天，避免周二至周五收盘后错误跳过当日拉取
+    expected_dt = min(end_date, expected_latest_trade_date(now))
     for bm in universe["benchmarks"]:
         code = bm["code"]
         min_d, max_d = bm_bounds.get(code, (None, None))
-        # 计算本地是否已足够新（最近 1~3 天内有数据且满足起始覆盖；周末自动宽容到周五）
-        weekday = datetime.now().weekday()  # 5=周六, 6=周日
-        fresh_cutoff = (datetime.now() - timedelta(days=1 if weekday < 5 else (weekday - 3))).strftime("%Y-%m-%d")
-        if min_d and max_d and min_d <= start_date and max_d >= min(end_date, fresh_cutoff):
+        if not force_check and min_d and max_d and min_d <= start_date and max_d >= expected_dt:
             logger.info("基准指数 %s (%s) 本地已最新 (%s ~ %s)，跳过下载", bm["name"], code, min_d, max_d)
             continue
         try:
@@ -215,8 +232,58 @@ def sync_sse_shares(trade_dates: list[str], sh_codes: set[str], force: bool = Fa
     return len(all_rows)
 
 
-def sync_szse_shares(sz_codes: set[str], start_date: str, end_date: str) -> int:
-    """同步深市 ETF 份额：优先 Tushare Pro 历史日频，否则拉取深交所当日官方最新份额 + 东财季报基准。"""
+def _resolve_szse_snapshot_date(
+    sub: pd.DataFrame,
+    candidate_date: str,
+    existing_latest: dict[str, tuple[str, float | None, float | None]],
+) -> tuple[str | None, str]:
+    """根据深交所快照的份额与净值比对库中最新记录，防止将未更新的旧份额错贴到新交易日。"""
+    if sub is None or sub.empty:
+        return None, "empty"
+
+    same_as_prev = 0
+    changed = 0
+    matched_existing_dates: list[str] = []
+
+    for _, r in sub.iterrows():
+        code = str(r["基金代码"]).strip()
+        if code not in existing_latest:
+            continue
+        prev_dt, prev_shares, prev_nav = existing_latest[code]
+        cur_shares = float(r["基金份额"]) if pd.notna(r["基金份额"]) else None
+        cur_nav = float(r["净值"]) if ("净值" in r and pd.notna(r["净值"])) else None
+        if cur_shares is None:
+            continue
+
+        shares_same = prev_shares is not None and abs(cur_shares - prev_shares) < 1.0
+        nav_same = (
+            prev_nav is not None
+            and cur_nav is not None
+            and abs(cur_nav - prev_nav) < 1e-4
+        )
+        if shares_same and (cur_nav is None or prev_nav is None or nav_same):
+            same_as_prev += 1
+            matched_existing_dates.append(prev_dt)
+        else:
+            changed += 1
+
+    # 若有可比样本且所有可比标的份额与净值都与库里最新记录一致，说明深交所官网尚未滚动到新日期
+    if same_as_prev >= 3 and changed == 0:
+        latest_prev = max(matched_existing_dates) if matched_existing_dates else ""
+        if latest_prev and candidate_date > latest_prev:
+            return None, f"unchanged_from_{latest_prev}"
+        return latest_prev or candidate_date, "already_latest"
+
+    return candidate_date, "updated"
+
+
+def sync_szse_shares(
+    sz_codes: set[str],
+    start_date: str,
+    end_date: str,
+    target_date: str | None = None,
+) -> int:
+    """同步深市 ETF 份额：优先 Tushare Pro 历史日频，否则拉取深交所当日官方最新份额并校验日期防串日。"""
     if not sz_codes:
         return 0
 
@@ -243,24 +310,51 @@ def sync_szse_shares(sz_codes: set[str], start_date: str, end_date: str) -> int:
         except Exception as e:
             logger.warning("Tushare 深市份额拉取失败，降级为深交所官方最新份额: %s", e)
 
-    # 降级：拉取深交所官网最新一日官方份额（每日定时同步即可累积日频序列）
+    # 降级：拉取深交所官网最新一日官方份额，并基于份额/净值变化防串日落盘
     _clear_proxies_env()
     import akshare as ak
 
     rows_sz: list[tuple[str, str, float, str]] = []
     try:
         df_sz = ak.fund_etf_scale_szse()
-        # 获取最近交易日
+        placeholders = ",".join("?" for _ in sz_codes)
         with get_conn() as conn:
             row = conn.execute("SELECT MAX(trade_date) AS max_d FROM index_daily WHERE code='sh000300'").fetchone()
-            latest_dt = row["max_d"] if row and row["max_d"] else datetime.now().strftime("%Y-%m-%d")
+            index_max = row["max_d"] if row and row["max_d"] else datetime.now().strftime("%Y-%m-%d")
+            candidate_dt = max(index_max, target_date) if target_date else index_max
+            latest_rows = conn.execute(
+                f"""
+                SELECT d.code, d.trade_date, d.shares, d.nav
+                FROM etf_daily d
+                INNER JOIN (
+                    SELECT code, MAX(trade_date) AS max_dt
+                    FROM etf_daily
+                    WHERE code IN ({placeholders}) AND shares IS NOT NULL
+                    GROUP BY code
+                ) m ON d.code = m.code AND d.trade_date = m.max_dt
+                """,
+                list(sz_codes),
+            ).fetchall()
+        existing_latest = {
+            r["code"]: (r["trade_date"], r["shares"], r["nav"])
+            for r in latest_rows
+        }
+
         sub = df_sz[df_sz["基金代码"].isin(sz_codes)]
+        resolved_dt, reason = _resolve_szse_snapshot_date(sub, candidate_dt, existing_latest)
+        if resolved_dt is None:
+            logger.info("深交所官网份额尚未更新至 %s（原因: %s），跳过写入避免串日", candidate_dt, reason)
+            return 0
+        if reason == "already_latest":
+            logger.info("深交所最新官方份额 (%s) 本地已一致，无需重复写入", resolved_dt)
+            return 0
+
         for _, r in sub.iterrows():
             if pd.notna(r["基金份额"]):
-                rows_sz.append((str(r["基金代码"]), latest_dt, float(r["基金份额"]), "szse_latest"))
+                rows_sz.append((str(r["基金代码"]), resolved_dt, float(r["基金份额"]), "szse_latest"))
         if rows_sz:
             upsert_etf_shares(rows_sz)
-            logger.info("同步深交所最新官方份额 (%s): %d 只", latest_dt, len(rows_sz))
+            logger.info("同步深交所最新官方份额 (%s): %d 只", resolved_dt, len(rows_sz))
     except Exception as e:
         logger.warning("深交所最新份额拉取失败: %s", e)
 
@@ -372,24 +466,71 @@ def sync_etf_navs(codes: list[str], start_date: str, end_date: str, latest_trade
     return len(all_rows)
 
 
-def run_full_sync(days: int = 380, force_sse: bool = False) -> dict[str, Any]:
+def _query_source_freshness(sh_codes: set[str], sz_codes: set[str]) -> dict[str, str | None]:
+    """查询各数据源在本地 SQLite 中已落盘的最新日期。"""
+    with get_conn() as conn:
+        idx_row = conn.execute("SELECT MAX(trade_date) AS max_d FROM index_daily WHERE code='sh000300'").fetchone()
+        nav_row = conn.execute("SELECT MAX(trade_date) AS max_d FROM etf_daily WHERE nav IS NOT NULL").fetchone()
+        complete_row = conn.execute(
+            "SELECT MAX(trade_date) AS max_d FROM etf_daily WHERE shares IS NOT NULL AND nav IS NOT NULL"
+        ).fetchone()
+
+        sse_latest = None
+        if sh_codes:
+            ph = ",".join("?" for _ in sh_codes)
+            r = conn.execute(
+                f"SELECT MAX(trade_date) AS max_d FROM etf_daily WHERE shares IS NOT NULL AND code IN ({ph})",
+                list(sh_codes),
+            ).fetchone()
+            sse_latest = r["max_d"] if r else None
+
+        szse_latest = None
+        if sz_codes:
+            ph = ",".join("?" for _ in sz_codes)
+            r = conn.execute(
+                f"SELECT MAX(trade_date) AS max_d FROM etf_daily WHERE shares IS NOT NULL AND code IN ({ph})",
+                list(sz_codes),
+            ).fetchone()
+            szse_latest = r["max_d"] if r else None
+
+    return {
+        "index_latest_date": idx_row["max_d"] if idx_row else None,
+        "sse_latest_date": sse_latest,
+        "szse_latest_date": szse_latest,
+        "nav_latest_date": nav_row["max_d"] if nav_row else None,
+        "complete_latest_date": complete_row["max_d"] if complete_row else None,
+    }
+
+
+def run_full_sync(
+    days: int = 380,
+    force_sse: bool = False,
+    now: datetime | None = None,
+) -> dict[str, Any]:
     """一键执行断点增量同步（仅下载缺失/新增交易日，绝不重复下载已保存数据）。"""
     init_db()
     meta_rows = sync_universe_meta()
-    end_dt = datetime.now()
+    end_dt = now or datetime.now()
     start_dt = end_dt - timedelta(days=days)
     start_str = start_dt.strftime("%Y-%m-%d")
     end_str = end_dt.strftime("%Y-%m-%d")
+    target_date = min(end_str, expected_latest_trade_date(end_dt))
 
-    trade_dates = fetch_benchmark_indices(start_str, end_str)
-    latest_td = trade_dates[-1] if trade_dates else end_str
+    trade_dates = fetch_benchmark_indices(start_str, end_str, force_check=True, now=end_dt)
+    latest_td = trade_dates[-1] if trade_dates else target_date
+    # 即使基准指数日线晚于交易所/净值片刻更新，也主动探测期望收盘日
+    sse_probe_dates = list(trade_dates)
+    if target_date not in sse_probe_dates and target_date >= start_str:
+        sse_probe_dates.append(target_date)
+    effective_target = max(latest_td, target_date)
+
     sh_codes = {r["code"] for r in meta_rows if r["exchange"] == "SH"}
     sz_codes = {r["code"] for r in meta_rows if r["exchange"] == "SZ"}
     all_codes = [r["code"] for r in meta_rows]
 
-    sse_cnt = sync_sse_shares(trade_dates, sh_codes, force=force_sse)
-    szse_cnt = sync_szse_shares(sz_codes, start_str, end_str)
-    nav_cnt = sync_etf_navs(all_codes, start_str, end_str, latest_trade_date=latest_td)
+    nav_cnt = sync_etf_navs(all_codes, start_str, end_str, latest_trade_date=effective_target)
+    sse_cnt = sync_sse_shares(sse_probe_dates, sh_codes, force=force_sse)
+    szse_cnt = sync_szse_shares(sz_codes, start_str, end_str, target_date=effective_target)
 
     # 统一重算一次 aum（确保先写 nav 后写 shares 或反之都一致）
     with get_conn() as conn:
@@ -401,19 +542,51 @@ def run_full_sync(days: int = 380, force_sse: bool = False) -> dict[str, Any]:
             """
         )
 
+    freshness = _query_source_freshness(sh_codes, sz_codes)
+    pending_sources: list[str] = []
+    if (freshness["index_latest_date"] or "") < target_date:
+        pending_sources.append("基准指数")
+    if (freshness["sse_latest_date"] or "") < target_date:
+        pending_sources.append("上交所份额")
+    if (freshness["szse_latest_date"] or "") < target_date:
+        pending_sources.append("深交所份额")
+    if (freshness["nav_latest_date"] or "") < target_date:
+        pending_sources.append("基金净值")
+
+    complete_latest = freshness["complete_latest_date"] or ""
+    is_up_to_date = bool(complete_latest and complete_latest >= target_date and not pending_sources)
+
+    if is_up_to_date:
+        user_message = (
+            f"已更新至最新交易日 {complete_latest}"
+            f"（本次新增：上交所份额 {sse_cnt} 条、深交所份额 {szse_cnt} 条、单位净值 {nav_cnt} 条）。"
+        )
+    else:
+        pending_txt = "、".join(pending_sources) if pending_sources else "当日完整口径"
+        user_message = (
+            f"当前完整数据截至 {complete_latest or '未知'}；{target_date} 的【{pending_txt}】"
+            f"上游尚未发布（交易所 ETF 份额与基金净值通常于交易日 18:00–20:30 陆续公布，届时再次点击即可增量补齐）。"
+        )
+
     detail = (
-        f"区间 {start_str}~{end_str} | 交易日 {len(trade_dates)} 天 | "
+        f"区间 {start_str}~{end_str} | 目标日 {target_date} | 完整截至 {complete_latest or '-'} | "
         f"上交所份额写入 {sse_cnt} 条 | 深交所份额写入 {szse_cnt} 条 | 净值写入 {nav_cnt} 条"
     )
     record_sync_log("success", detail)
     logger.info("同步完成: %s", detail)
     return {
         "status": "success",
+        "today": end_str,
+        "target_date": target_date,
         "start_date": start_str,
         "end_date": end_str,
         "trade_days": len(trade_dates),
         "sse_rows": sse_cnt,
         "szse_rows": szse_cnt,
         "nav_rows": nav_cnt,
+        "is_up_to_date": is_up_to_date,
+        "pending_sources": pending_sources,
+        "user_message": user_message,
+        **freshness,
         "detail": detail,
     }

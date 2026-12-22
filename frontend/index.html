@@ -42,9 +42,11 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
+      gap: 10px;
       padding: 0 14px;
       flex-shrink: 0;
       z-index: 20;
+      overflow-x: auto;
     }
     .brand {
       display: flex;
@@ -93,7 +95,32 @@
     .btn:hover { border-color: #cbd5e1; background: #f8fafc; }
     .btn-primary { background: var(--primary); color: #fff; border-color: var(--primary); }
     .btn-primary:hover { background: #1d4ed8; }
+    .btn-sync {
+      background: #0d9488; color: #fff; border-color: #0f766e; font-weight: 600;
+      display: inline-flex; align-items: center; gap: 4px;
+      box-shadow: 0 1px 2px rgba(13, 148, 136, 0.18);
+    }
+    .btn-sync:hover { background: #0f766e; border-color: #115e59; }
+    .btn-sync:disabled { opacity: 0.72; cursor: wait; }
+    .btn-sync .sync-ico { display: inline-block; line-height: 1; }
+    .btn-sync.is-syncing .sync-ico { animation: syncSpin 0.9s linear infinite; }
+    @keyframes syncSpin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
     .btn-sm { padding: 3px 8px; font-size: 11px; }
+    .sync-notice {
+      display: none; align-items: flex-start; justify-content: space-between; gap: 10px;
+      padding: 8px 12px; border-radius: 7px; margin-bottom: 8px; font-size: 11.5px; line-height: 1.55;
+      border: 1px solid var(--border); background: #f8fafc; color: #334155;
+    }
+    .sync-notice.show { display: flex; }
+    .sync-notice.info { background: #eff6ff; border-color: #bfdbfe; color: #1e40af; }
+    .sync-notice.success { background: #ecfdf5; border-color: #86efac; color: #166534; }
+    .sync-notice.warn { background: #fffbeb; border-color: #fcd34d; color: #92400e; }
+    .sync-notice.error { background: #fef2f2; border-color: #fca5a5; color: #991b1b; }
+    .sync-notice-close {
+      border: none; background: transparent; color: inherit; opacity: 0.7;
+      cursor: pointer; font-size: 14px; line-height: 1; padding: 0 2px; flex-shrink: 0;
+    }
+    .sync-notice-close:hover { opacity: 1; }
 
     /* 主体左右布局 */
     .workspace {
@@ -485,7 +512,7 @@
     <div class="topbar-right">
       <a class="btn btn-sm" id="btnBackAdvisor" href="http://127.0.0.1:8765" style="color:#1d4ed8;border-color:#bfdbfe;background:#eff6ff;text-decoration:none;font-weight:600;">← 椒盐研究</a>
       <span class="badge" id="syncBadge">数据加载中...</span>
-      <button class="btn btn-sm" id="btnSync" title="增量拉取最新交易日份额与净值">增量同步</button>
+      <button class="btn btn-sm btn-sync" id="btnSync" title="增量拉取最新交易日基准指数、沪深交易所 ETF 份额与单位净值"><span class="sync-ico" aria-hidden="true">↻</span><span class="sync-label">更新今日数据</span></button>
       <button class="btn btn-sm" id="btnFormula">口径说明</button>
       <button class="btn btn-sm btn-primary" id="btnTopCsv">下载 CSV</button>
     </div>
@@ -550,6 +577,13 @@
         <button class="btn btn-sm btn-primary" id="btnJumpSignals" style="flex-shrink:0;">查看触发趋势图 →</button>
       </div>
       <div class="warning-banner" id="warningBanner"></div>
+      <div class="sync-notice" id="syncNotice" role="status" aria-live="polite">
+        <div>
+          <strong id="syncNoticeTitle"></strong>
+          <div id="syncNoticeDetail"></div>
+        </div>
+        <button class="sync-notice-close" id="btnCloseSyncNotice" title="关闭提示" aria-label="关闭提示">×</button>
+      </div>
 
       <!-- 视图 1：综合分析（7卡 + 8图 + 简要说明） -->
       <div id="viewOverview">
@@ -896,7 +930,7 @@
       el.style.display = show ? "block" : "none";
     }
 
-    async function loadCatalog() {
+    async function loadCatalog(preserveSelection = false) {
       const resp = await fetch("/api/catalog");
       const data = await resp.json();
       state.catalog = data;
@@ -907,7 +941,9 @@
       if (info.max_date) {
         badge.textContent = `数据截至 ${info.max_date} (${info.synced_etf_count} 只)`;
         state.endDate = info.max_date;
-        state.startDate = info.min_date || "";
+        if (!preserveSelection || !state.startDate) {
+          state.startDate = info.min_date || "";
+        }
         document.getElementById("startDate").value = state.startDate;
         document.getElementById("endDate").value = state.endDate;
       } else {
@@ -945,12 +981,16 @@
         });
       });
 
-      // 默认选中“国家队核心全池”
-      const def = data.presets.find(p => p.id === "nt_all_sh") || data.presets[0];
-      if (def) {
-        state.selectedCodes = new Set(def.codes);
+      // 仅首次加载或当前未选中任何标的时，默认选中“国家队核心全池”
+      if (!preserveSelection || state.selectedCodes.size === 0) {
+        const def = data.presets.find(p => p.id === "nt_all_sh") || data.presets[0];
+        if (def) {
+          state.activePreset = def.id;
+          state.selectedCodes = new Set(def.codes);
+        }
       }
 
+      renderPresetsActive();
       renderSelectedTags();
       renderTree();
       await Promise.all([runAnalyze(), loadSignals()]);
@@ -2215,17 +2255,49 @@
     document.getElementById("btnTopCsv").addEventListener("click", downloadCsv);
     document.getElementById("btnDetailCsv").addEventListener("click", downloadCsv);
 
+    function showSyncNotice(kind, title, detail = "") {
+      const box = document.getElementById("syncNotice");
+      if (!box) return;
+      box.className = `sync-notice show ${kind}`;
+      document.getElementById("syncNoticeTitle").textContent = title;
+      document.getElementById("syncNoticeDetail").textContent = detail;
+    }
+
+    document.getElementById("btnCloseSyncNotice").addEventListener("click", () => {
+      document.getElementById("syncNotice").classList.remove("show");
+    });
+
     document.getElementById("btnSync").addEventListener("click", async () => {
-      showLoading(true, "正在增量同步最新份额与净值...");
+      const btn = document.getElementById("btnSync");
+      const label = btn.querySelector(".sync-label");
+      if (btn.disabled) return;
+      btn.disabled = true;
+      btn.classList.add("is-syncing");
+      if (label) label.textContent = "正在更新...";
+      showLoading(true, "正在增量同步最新交易日指数、沪深份额与净值...");
+      showSyncNotice("info", "正在连接上游数据源更新数据…", "依次拉取基准指数日线、东方财富单位净值、上交所与深交所官方 ETF 份额（仅补缺不重拉历史）。");
       try {
         const resp = await fetch("/api/sync?days=30", { method: "POST" });
         const res = await resp.json();
         if (!resp.ok) throw new Error(res.detail || "同步失败");
-        alert("同步完成：" + res.detail);
-        await loadCatalog();
+        const srcLine = [
+          `基准指数：${res.index_latest_date || "-"}`,
+          `上交所份额：${res.sse_latest_date || "-"}`,
+          `深交所份额：${res.szse_latest_date || "-"}`,
+          `基金净值：${res.nav_latest_date || "-"}`,
+        ].join(" ｜ ");
+        const kind = res.is_up_to_date ? "success" : "warn";
+        const headline = res.is_up_to_date
+          ? `数据已更新至 ${res.complete_latest_date || res.target_date}`
+          : `已完成最新数据检测（完整口径截至 ${res.complete_latest_date || "-"}）`;
+        showSyncNotice(kind, headline, `${res.user_message || res.detail}  [${srcLine}]`);
+        await loadCatalog(true);
       } catch (e) {
-        alert("同步失败: " + e.message);
+        showSyncNotice("error", "数据更新失败", e.message || "请检查网络连接与本地 8766 服务状态");
       } finally {
+        btn.disabled = false;
+        btn.classList.remove("is-syncing");
+        if (label) label.textContent = "更新今日数据";
         showLoading(false);
       }
     });

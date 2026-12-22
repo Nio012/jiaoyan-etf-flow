@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import csv
 import io
+import threading
 from pathlib import Path
 from typing import Any
 
@@ -14,9 +15,11 @@ from pydantic import BaseModel
 
 from .analytics import analyze_etf_flow, compute_timing_signals, get_catalog
 from .connectors import run_full_sync
-from .db import init_db
+from .db import get_latest_sync_info, init_db
 
 FRONTEND_DIR = Path(__file__).resolve().parent.parent / "frontend"
+_SYNC_LOCK = threading.Lock()
+_LAST_SYNC_RESULT: dict[str, Any] | None = None
 
 app = FastAPI(title="国家队 ETF 申赎与资金流研究面板", version="1.0.0")
 
@@ -44,7 +47,10 @@ def on_startup() -> None:
 
 @app.get("/")
 def serve_index() -> FileResponse:
-    return FileResponse(FRONTEND_DIR / "index.html")
+    return FileResponse(
+        FRONTEND_DIR / "index.html",
+        headers={"Cache-Control": "no-cache, no-store, must-revalidate"},
+    )
 
 
 @app.get("/api/health")
@@ -153,10 +159,30 @@ def api_export_csv(
     )
 
 
+@app.get("/api/sync/status")
+def api_sync_status() -> dict[str, Any]:
+    """查询当前是否正在同步及最近一次同步状态。"""
+    return {
+        "in_progress": _SYNC_LOCK.locked(),
+        "sync_info": get_latest_sync_info(),
+        "last_result": _LAST_SYNC_RESULT,
+    }
+
+
 @app.post("/api/sync")
-def api_sync(days: int = Query(30, ge=5, le=400)) -> dict[str, Any]:
-    """在线触发增量同步（默认回补近 30 天增量）。"""
+def api_sync(
+    days: int = Query(30, ge=5, le=400),
+    force_sse: bool = Query(False, description="是否强制重拉上交所区间内已缓存份额"),
+) -> dict[str, Any]:
+    """在线触发增量同步（默认回补近 30 天增量，防并发重复触发）。"""
+    global _LAST_SYNC_RESULT
+    if not _SYNC_LOCK.acquire(blocking=False):
+        raise HTTPException(status_code=409, detail="数据同步正在进行中，请稍候完成后再试")
     try:
-        return run_full_sync(days=days, force_sse=False)
+        res = run_full_sync(days=days, force_sse=force_sse)
+        _LAST_SYNC_RESULT = res
+        return res
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"同步失败: {e}")
+    finally:
+        _SYNC_LOCK.release()
